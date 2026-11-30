@@ -38,6 +38,8 @@ export interface Session extends BaseRow {
 export interface Round extends BaseRow {
   session_id: string;
   at: string;
+  /** 1-based position within the session; missing on rounds recorded before it was tracked. */
+  seq?: number | null;
   multiplier: Multiplier;
   /** 1-based hole numbers that were lit. */
   lit_holes: number[];

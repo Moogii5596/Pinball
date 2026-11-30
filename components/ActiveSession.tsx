@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { averageCost, balances, formatMnt, NO_PRICE_MESSAGE, sessionFlow, sessionHand, sessionPaidMnt } from "@/lib/money";
 import { breakEven, holeCounts, learnLitCounts, litProbability, recommendBet, sameLitCounts } from "@/lib/stats";
 import { cardPlan, isCard } from "@/lib/cards";
@@ -27,10 +27,8 @@ export function ActiveSession({ session }: { session: Session }) {
   const flow = sessionFlow(session, txs, tables.rounds);
 
   // Probabilities use this machine's rounds only.
-  const counts = useMemo(() => {
-    const sessionIds = new Set(tables.sessions.filter((s) => s.machine_id === session.machine_id).map((s) => s.id));
-    return holeCounts(tables.rounds.filter((r) => sessionIds.has(r.session_id)), holeCount);
-  }, [tables.sessions, tables.rounds, session.machine_id, holeCount]);
+  const machineSessionIds = new Set(tables.sessions.filter((s) => s.machine_id === session.machine_id).map((s) => s.id));
+  const counts = holeCounts(tables.rounds.filter((r) => machineSessionIds.has(r.session_id)), holeCount);
 
   const sessionRounds = tables.rounds
     .filter((r) => r.session_id === session.id)
@@ -105,6 +103,7 @@ export function ActiveSession({ session }: { session: Session }) {
         id: newId(),
         session_id: session.id,
         at: new Date().toISOString(),
+        seq: sessionRounds.reduce((max, r) => Math.max(max, r.seq ?? 0), sessionRounds.length) + 1,
         multiplier,
         lit_holes: lit,
         landed_hole: hole,

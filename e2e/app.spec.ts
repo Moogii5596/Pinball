@@ -181,6 +181,10 @@ test("report shows marbles and money, simulation, monthly summary and CSV export
   await expect(page.locator("section", { hasText: "Мөнгө (бүх салбар" })).toContainText("150.0 ₮ / шаариг");
   await expect(page.getByText("60-аас цөөн цохилттой тул шалгаагүй")).toBeVisible();
 
+  const drift = page.locator("section", { hasText: "Тоглолтын явц дахь хандлага" });
+  await expect(drift).toContainText("Одоохондоо батлах боломжгүй");
+  await expect(drift.getByRole("row", { name: /^×2/ })).toContainText("дата дутуу");
+
   const month = new Date().toISOString().slice(0, 7);
   await expect(page.locator("section", { hasText: "Сар бүрийн нэгтгэл" })).toContainText(month);
 
@@ -192,7 +196,10 @@ test("report shows marbles and money, simulation, monthly summary and CSV export
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Цохилтууд (CSV)" }).click()]);
   const bytes = await readFile(await download.path());
   expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xef, 0xbb, 0xbf]);
-  expect(bytes.toString("utf8").split("\r\n").filter(Boolean)).toHaveLength(3);
+  const lines = bytes.toString("utf8").split("\r\n").filter(Boolean);
+  expect(lines).toHaveLength(3);
+  // Each round carries its position within the session.
+  expect(lines.slice(1).map((l) => l.split(",")[4])).toEqual(["1", "2"]);
 });
 
 test("packages show a per-marble price; backup, clear and restore round-trip", async ({ page }) => {

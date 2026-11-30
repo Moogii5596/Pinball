@@ -33,6 +33,7 @@ const tablesSchema = z.object({
       ...base,
       session_id: id,
       at: iso,
+      seq: z.number().int().positive().nullable().optional(),
       multiplier: z.number().int().min(2),
       lit_holes: holes,
       landed_hole: z.number().int().min(1),

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button, Card, Field, Notice, Segmented, Select, Stat, TextInput } from "@/components/ui";
+import { DriftCard } from "@/components/DriftCard";
 import { MonteCarloCard } from "@/components/MonteCarloCard";
 import { cardStats } from "@/lib/cards";
 import { useData } from "@/lib/data/store";
@@ -90,7 +91,7 @@ export default function ReportPage() {
   function exportRounds() {
     const sessionById = new Map(tables.sessions.map((s) => [s.id, s]));
     const csv = toCsv(
-      ["огноо", "салбар", "машин", "тоглолт", "үржвэр", "ассан нүхнүүд", "унасан нүх", "тавьсан", "оносон", "буцсан", "цэвэр"],
+      ["огноо", "салбар", "машин", "тоглолт", "дараалал", "үржвэр", "ассан нүхнүүд", "унасан нүх", "тавьсан", "оносон", "буцсан", "цэвэр"],
       rounds.map((r) => {
         const m = machineById.get(sessionById.get(r.session_id)?.machine_id ?? "");
         return [
@@ -98,6 +99,7 @@ export default function ReportPage() {
           centerById.get(m?.center_id ?? "")?.name ?? "",
           m?.name ?? "",
           r.session_id,
+          r.seq ?? null,
           r.multiplier,
           r.lit_holes.join(" "),
           r.landed_hole,
@@ -337,6 +339,8 @@ export default function ReportPage() {
         </div>
         <p className="mt-2 text-xs text-foreground/60">«Тэнцүү бол»: нүх бүр тэнцүү магадлалтай үед оноох хувь (тухайн машины асах нүхний тоо ÷ нийт нүх); машины тохиргоо тодорхойгүй эсвэл машинууд зөрвөл «–». Дундаж өгөөж: 1 шаариг тавихад дунджаар буцах шаариг (оносон хувь × үржвэр). 30-аас цөөн цохилттой бол дүгнэлт гаргахгүй.</p>
       </Card>
+
+      <DriftCard rounds={rounds} />
 
       <Card title={`Тоглолтууд (${sessions.length})`}>
         <ul className="divide-y divide-foreground/10 text-sm">
