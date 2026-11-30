@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AuthProvider, DataProvider, useAuth, useData } from "@/lib/data/store";
 import { Button, Card, Field, Notice, TextInput } from "./ui";
 
@@ -84,8 +84,8 @@ function Shell({ children }: { children: React.ReactNode }) {
       </header>
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3 p-3 pb-24">
         {loadError && (
-          <Notice tone="error">
-            Дата ачаалж чадсангүй: {loadError}{" "}
+          <Notice tone="warn">
+            Сүлжээгүй байна: төхөөрөмж дээрх хуулбараар ажиллаж байна. Бүртгэл хадгалагдаж, сүлжээ сэргэхэд илгээгдэнэ.{" "}
             <button type="button" className="min-h-11 font-semibold underline" onClick={() => void reload()}>
               Дахин оролдох
             </button>
@@ -125,13 +125,19 @@ function Gate({ children }: { children: React.ReactNode }) {
   if (!ready) return <p className="p-6 text-center text-foreground/60">Ачаалж байна…</p>;
   if (!user) return <Login />;
   return (
-    <DataProvider key={user.id}>
+    <DataProvider key={user.id} userId={user.id}>
       <Shell>{children}</Shell>
     </DataProvider>
   );
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    // The service worker only exists in production builds (scripts/build-sw.mjs).
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+    navigator.serviceWorker.register(`${base}/sw.js`, { scope: `${base}/` }).catch(() => undefined);
+  }, []);
   return (
     <AuthProvider>
       <Gate>{children}</Gate>

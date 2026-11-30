@@ -15,7 +15,7 @@ import {
   recommendBet,
   wilsonInterval,
 } from "./stats";
-import { mulberry32, percentile, simulate } from "./simulate";
+import { mulberry32, percentile, simMultipliers, simulate } from "./simulate";
 
 const empty12 = () => new Array<number>(12).fill(0);
 const lit8 = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -194,5 +194,16 @@ describe("monte carlo", () => {
     const r = simulate({ ...params, multipliers: [{ multiplier: 2, weight: 1, pTrue: 0.7, pLo: 0.65 }] });
     expect(r.advised.median).toBeGreaterThan(r.flat.median);
     expect(r.flat.ruinProbability).toBeLessThan(0.05);
+  });
+
+  it("derives cautious inputs from observed data", () => {
+    const lit = { "2": 8, "10": 1 };
+    const [none] = simMultipliers([{ multiplier: 2, count: 0, hits: 0 }], 12, lit);
+    expect(none.pTrue).toBeCloseTo(8 / 12, 12);
+    expect(none.pLo * 2).toBeLessThan(1);
+    expect(none.weight).toBe(1);
+    const [some] = simMultipliers([{ multiplier: 10, count: 12, hits: 12 }], 12, lit);
+    expect(some.pTrue).toBeCloseTo(13 / 24, 12);
+    expect(some.pLo).toBeLessThan(some.pTrue);
   });
 });

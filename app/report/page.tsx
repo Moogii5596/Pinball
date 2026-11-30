@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button, Card, Field, Notice, Segmented, Select, Stat, TextInput } from "@/components/ui";
+import { MonteCarloCard } from "@/components/MonteCarloCard";
 import { useData } from "@/lib/data/store";
 import { downloadText, fmtDate, fmtDateTime, fmtInt, fmtPct, fmtSigned, toCsv, TX_LABEL } from "@/lib/format";
-import { averageCost, formatMnt, formatMntOrHint, ledger, moneySummary, NO_PRICE_MESSAGE, sessionFlow, valueMnt } from "@/lib/money";
+import { averageCost, formatMnt, formatMntOrHint, ledger, moneySummary, monthlySummary, NO_PRICE_MESSAGE, sessionFlow, valueMnt } from "@/lib/money";
 import {
   chiSquareUniform,
   conclusion,
@@ -71,6 +72,7 @@ export default function ReportPage() {
   const hotCold = hotColdHoles(counts);
   const money = moneySummary(txs, tables.rounds);
   const cumulative = cumulativeNet(rounds).map((net, i) => ({ n: i + 1, value: unit === "mnt" && avg !== null ? Math.round(net * avg) : net }));
+  const months = monthlySummary(tables.sessions, txs, tables.rounds).reverse();
   const machinesInData = new Set(sessions.map((s) => s.machine_id)).size;
 
   const ledgerRows = ledger(txs, tables.rounds)
@@ -359,6 +361,40 @@ export default function ReportPage() {
         </div>
         <p className="mt-2 text-xs text-foreground/60">Үлдэгдэл нь гүйлгээний дараах байдал. «Нийт» = хадгалуулсан + гарт байгаа шаариг.</p>
       </Card>
+
+      <Card title="Сар бүрийн нэгтгэл (бүх салбар)">
+        <table className="w-full text-right text-sm">
+          <thead className="text-xs text-foreground/60">
+            <tr>
+              <th className="py-1 text-left">Сар</th>
+              <th>Төлсөн ₮</th>
+              <th>Тоглолт</th>
+              <th>Шааригийн цэвэр дүн</th>
+            </tr>
+          </thead>
+          <tbody>
+            {months.map((m) => (
+              <tr key={m.month} className="border-t border-foreground/10">
+                <td className="py-2 text-left font-medium">{m.month}</td>
+                <td>{formatMnt(m.paidMnt)}</td>
+                <td>{fmtInt(m.sessions)}</td>
+                <td className={m.netMarbles < 0 ? "text-led" : ""}>{fmtSigned(m.netMarbles)}</td>
+              </tr>
+            ))}
+            {months.length === 0 && (
+              <tr>
+                <td colSpan={4} className="py-2 text-left text-foreground/60">Дата алга.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+
+      <MonteCarloCard
+        observed={rows.map((r) => ({ multiplier: r.multiplier, count: r.count, hits: r.hits }))}
+        settings={settings}
+        defaultStart={money.hand > 0 ? money.hand : 100}
+      />
 
       <Card title="Экспорт" className="no-print">
         <div className="grid grid-cols-1 gap-2">

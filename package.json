@@ -4,13 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/build-sw.mjs",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "build:staging": "set -a && . ./.env.staging && set +a && next build",
-    "dev:local": "NEXT_PUBLIC_DATA_BACKEND=local next dev"
+    "build:staging": "set -a && . ./.env.staging && set +a && next build && node scripts/build-sw.mjs",
+    "dev:local": "NEXT_PUBLIC_DATA_BACKEND=local next dev",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
@@ -22,7 +23,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.7",
     "@types/react": "^19",

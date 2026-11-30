@@ -125,3 +125,28 @@ export function simulate(params: SimParams): SimResult {
     advised: summarise(advisedFinals, advisedRuin, startMarbles),
   };
 }
+
+export interface ObservedMultiplier {
+  multiplier: number;
+  count: number;
+  hits: number;
+}
+
+/**
+ * Turns observed results into simulation inputs. Each multiplier's hit rate is shrunk toward the
+ * no-skill expectation (lit holes / all holes) with the weight of `holeCount` prior rounds,
+ * so thin data cannot produce an imaginary edge.
+ */
+export function simMultipliers(
+  observed: readonly ObservedMultiplier[],
+  holeCount: number,
+  litCounts: Record<string, number>,
+): SimMultiplier[] {
+  return observed.map((o) => {
+    const prior = (litCounts[String(o.multiplier)] ?? 1) / holeCount;
+    const n = o.count + holeCount;
+    const pTrue = (o.hits + prior * holeCount) / n;
+    const sd = Math.sqrt((pTrue * (1 - pTrue)) / (n + 1));
+    return { multiplier: o.multiplier, weight: o.count + 1, pTrue, pLo: Math.max(0, pTrue - 1.28 * sd) };
+  });
+}

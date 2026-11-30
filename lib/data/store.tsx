@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { DEFAULT_SETTINGS, type Settings } from "../types";
 import { auth, repository } from "./backend";
 import { applyDeletions, type Deletion } from "./cascade";
+import { applyOps, Outbox } from "./outbox";
 import {
   emptyTables,
   opSize,
@@ -80,57 +81,49 @@ interface DataState {
 
 const DataContext = createContext<DataState | null>(null);
 
-export function DataProvider({ children }: { children: React.ReactNode }) {
+export function DataProvider({ userId, children }: { userId: string; children: React.ReactNode }) {
   const [tables, setTables] = useState<Tables>(emptyTables);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sync, setSync] = useState<SyncState>({ pending: 0, error: null });
-  const queue = useRef<WriteOp[]>([]);
-  const running = useRef(false);
+  const outbox = useMemo(() => new Outbox(userId, repository), [userId]);
+  // Serialises queue writes so operations reach IndexedDB in the order they were made.
+  const chain = useRef<Promise<void>>(Promise.resolve());
 
   const flush = useCallback(async () => {
-    if (running.current) return;
-    running.current = true;
-    try {
-      while (queue.current.length > 0) {
-        const op = queue.current[0];
-        try {
-          if (op.kind === "upsert") await repository.upsert(op.table, op.rows as RowOf<typeof op.table>[]);
-          else if (op.kind === "remove") await repository.remove(op.table, op.ids);
-          else await repository.clearAll();
-        } catch (e) {
-          const pending = queue.current.reduce((a, o) => a + opSize(o), 0);
-          setSync({ pending, error: e instanceof Error ? e.message : String(e) });
-          return;
-        }
-        queue.current.shift();
-        setSync({ pending: queue.current.reduce((a, o) => a + opSize(o), 0), error: null });
-      }
-    } finally {
-      running.current = false;
-    }
-  }, []);
+    setSync(await outbox.flush());
+  }, [outbox]);
 
   const enqueue = useCallback(
     (ops: WriteOp[]) => {
-      queue.current.push(...ops);
-      setSync((s) => ({ ...s, pending: queue.current.reduce((a, o) => a + opSize(o), 0) }));
-      void flush();
+      setSync((s) => ({ ...s, pending: s.pending + ops.reduce((a, o) => a + opSize(o), 0) }));
+      // Writes are made durable first, independently of the network; sending happens afterwards.
+      chain.current = chain.current
+        .then(() => outbox.add(ops))
+        .catch((e: unknown) => setSync((s) => ({ ...s, error: e instanceof Error ? e.message : String(e) })));
+      void chain.current.then(flush);
     },
-    [flush],
+    [outbox, flush],
   );
 
   const reload = useCallback(async () => {
     setLoading(true);
+    await chain.current;
     try {
-      setTables(await repository.loadAll());
+      const server = await repository.loadAll();
+      await outbox.writeCache(server);
+      // Writes that have not reached the server yet stay visible.
+      setTables(applyOps(server, await outbox.pendingOps()));
       setLoadError(null);
     } catch (e) {
+      const cached = await outbox.readCache().catch(() => null);
+      setTables(applyOps(cached ?? emptyTables(), await outbox.pendingOps().catch(() => [])));
       setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
-  }, []);
+    void flush();
+  }, [outbox, flush]);
 
   useEffect(() => {
     const first = setTimeout(() => void reload(), 0);
@@ -204,7 +197,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const clearAll = useCallback(() => {
     setTables(emptyTables());
-    queue.current = [];
     enqueue([{ kind: "clear" }]);
   }, [enqueue]);
 
