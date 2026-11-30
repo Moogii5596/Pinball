@@ -3,15 +3,17 @@
 import { useMemo, useState } from "react";
 import { averageCost, balances, formatMnt, NO_PRICE_MESSAGE, sessionFlow, sessionHand, sessionPaidMnt } from "@/lib/money";
 import { breakEven, holeCounts, learnLitCounts, litProbability, recommendBet, sameLitCounts } from "@/lib/stats";
+import { cardPlan, isCard } from "@/lib/cards";
 import { fmtInt, fmtPct, fmtSigned, parseIntInput } from "@/lib/format";
 import { newId, useData } from "@/lib/data/store";
 import { DEFAULT_HOLE_COUNT, MULTIPLIERS, type MarbleTransaction, type Session } from "@/lib/types";
+import { CARD_VERDICT_LABEL, CardPlanTable, costText } from "./CardPlanTable";
 import { HoleBoard } from "./HoleBoard";
 import { emptySource, resolveSource, SourceFields } from "./SourceFields";
-import { Button, Card, Field, Modal, Notice, NumberInput, Stat } from "./ui";
+import { Button, Card, Field, Modal, Notice, NumberInput, Segmented, Stat } from "./ui";
 
 export function ActiveSession({ session }: { session: Session }) {
-  const { tables, settings, upsert, remove } = useData();
+  const { tables, settings, upsert, remove, saveSettings } = useData();
   const machine = tables.machines.find((m) => m.id === session.machine_id);
   const center = tables.centers.find((c) => c.id === machine?.center_id);
   const txs = tables.marble_transactions;
@@ -53,7 +55,28 @@ export function ActiveSession({ session }: { session: Session }) {
           maxBet: settings.max_bet,
           kellyShare: settings.kelly_fraction,
         });
-  const bet = betText === null ? (advice?.bet ?? settings.min_bet) : parseIntInput(betText);
+  // Card plan: hit odds come from this machine's observed hole frequencies and the holes that
+  // light up for each multiplier (the ones marked now, else the last pattern, else equal odds).
+  const cardMode = settings.bet_mode === "card";
+  const plan = cardPlan({
+    threshold: settings.card_threshold,
+    minBet: settings.min_bet,
+    maxBet: settings.max_bet,
+    inHand: hand,
+    multipliers: MULTIPLIERS,
+    avgCost: avg,
+    cardValueMnt: settings.card_value_mnt,
+    probability: (m) => {
+      if (m === multiplier && lit.length > 0) return litProbability(counts, lit).mean;
+      const pattern = tables.lit_patterns.find((p) => p.machine_id === session.machine_id && p.multiplier === m);
+      if (pattern && pattern.holes.length > 0) return litProbability(counts, pattern.holes).mean;
+      const known = litCounts[String(m)];
+      return known === undefined ? null : known / holeCount;
+    },
+  });
+  const cardRow = plan.find((r) => r.multiplier === multiplier) ?? null;
+  const suggested = cardMode && cardRow?.reachable ? cardRow.bet : (advice?.bet ?? settings.min_bet);
+  const bet = betText === null ? suggested : parseIntInput(betText);
 
   let betError: string | null = null;
   if (bet === null) betError = "Тавих шааригийн тоогоо оруулна уу.";
@@ -136,12 +159,37 @@ export function ActiveSession({ session }: { session: Session }) {
             <strong className={last.hit ? "" : "text-led"}>
               {last.hit ? `оносон +${fmtInt(last.bet * (last.multiplier - 1))}` : `алдсан −${fmtInt(last.bet)}`}
             </strong>
+            {isCard(last, settings.card_threshold) && <strong className="ml-1 rounded bg-duck px-1 text-ink">КАРТ!</strong>}
           </span>
           <Button variant="ghost" onClick={() => remove([{ table: "rounds", ids: [last.id] }])}>
             Буцаах
           </Button>
         </div>
       )}
+
+      <Card title={`Карт: нэг цохилтоор ${settings.card_threshold}+ шаариг`}>
+        <Segmented
+          label="Бооцооны горим"
+          value={settings.bet_mode}
+          onChange={(v) => {
+            saveSettings({ bet_mode: v });
+            setBetText(null);
+          }}
+          options={[
+            { value: "protect", label: "Ашиг хамгаалах" },
+            { value: "card", label: "Карт агнах" },
+          ]}
+        />
+        <p className="mb-1 mt-2 text-xs text-foreground/60">
+          {cardMode
+            ? "Үржвэр бүрт 1 карт авахад дунджаар зарцуулах шаариг (энэ машины нүхний давтамжаар). ★ = хамгийн хямд."
+            : "Картад хүрэхэд тавих шаариг (оновол босгод хүрэх хамгийн бага бооцоо):"}
+        </p>
+        <CardPlanTable rows={plan} full={cardMode} selected={multiplier} />
+        {cardMode && settings.card_value_mnt === null && (
+          <p className="mt-1 text-xs text-foreground/60">Картын шагналын үнэ цэнийг (₮) «Дата» табаас оруулбал ашигтай эсэхийг харуулна.</p>
+        )}
+      </Card>
 
       <Card title="1. Гарсан үржвэр">
         <div className="grid grid-cols-5 gap-2">
@@ -181,8 +229,44 @@ export function ActiveSession({ session }: { session: Session }) {
             )}
           </Card>
 
-          <Card title="Зөвлөмж">
-            {litReady ? (
+          <Card title={cardMode ? "Зөвлөмж: карт агнах" : "Зөвлөмж: ашиг хамгаалах"}>
+            {!litReady ? (
+              <p className="text-sm text-foreground/60">Ассан нүхнүүдээ тэмдэглэвэл зөвлөмж гарна.</p>
+            ) : cardMode && cardRow ? (
+              <div className="flex flex-col gap-2">
+                {cardRow.reachable ? (
+                  <p className="text-lg font-bold">
+                    {fmtInt(cardRow.bet)} шаариг
+                    <span className="text-sm font-normal text-foreground/70">
+                      {" "}
+                      (оновол {fmtInt(cardRow.payout)} буцаж, карт авна), {avg === null ? NO_PRICE_MESSAGE : `ойролцоогоор ${formatMnt(cardRow.bet * avg)}`}
+                    </span>
+                  </p>
+                ) : (
+                  <Notice tone="warn">
+                    Картад хүрэхэд {fmtInt(cardRow.bet)} шаариг хэрэгтэй ч гарт байгаа шаариг эсвэл дээд бооцоо хүрэлцэхгүй. Доод бооцоо{" "}
+                    {fmtInt(suggested)}-г зөвлөж байна.
+                  </Notice>
+                )}
+                <div className="grid grid-cols-3 gap-2">
+                  <Stat label="Онох магадлал" value={fmtPct(cardRow.p)} sub={`болгоомжтой ${fmtPct(est.lo)}`} />
+                  <Stat
+                    label="1 картын өртөг"
+                    value={cardRow.cost === null ? "–" : `${costText(cardRow.cost.net)}`}
+                    sub={cardRow.cost === null ? undefined : `дунджаар ${cardRow.cost.attempts.toFixed(1)} цохилт`}
+                  />
+                  <Stat
+                    label="₮-өөр"
+                    value={cardRow.costMnt === null ? "–" : cardRow.costMnt <= 0 ? "0 ₮" : formatMnt(cardRow.costMnt)}
+                    sub={cardRow.verdict === "unknown" ? undefined : `карт ${formatMnt(settings.card_value_mnt ?? 0)}: ${CARD_VERDICT_LABEL[cardRow.verdict]}`}
+                  />
+                </div>
+                <p className="text-xs text-foreground/60">
+                  Өртөг = карт гартал тавих нийт шаариг − оноход буцах шаариг, дундаж магадлалаар. Энэ бол хүлээлт, баталгаа биш:
+                  {est.n < 30 ? ` энэ машин дээр ${fmtInt(est.n)} цохилтын дата л байгаа тул тооцоо бараг тэнцүү магадлал дээр суурилсан.` : " бодит үр дүн үүнээс зөрж болно."}
+                </p>
+              </div>
+            ) : (
               <div className="flex flex-col gap-2">
                 <p className="text-lg font-bold">
                   {fmtInt(advice.bet)} шаариг
@@ -201,10 +285,9 @@ export function ActiveSession({ session }: { session: Session }) {
                   {advice.hasEdge
                     ? "Болгоомжтой тооцоо босгоос давсан тул нэмж тавихыг зөвлөж байна. Энэ нь хожих баталгаа биш."
                     : `Давуу тал батлагдаагүй (энэ машин дээр ${fmtInt(est.n)} цохилтын дата) тул хамгийн бага бооцоо зөвлөж байна.`}
+                  {cardRow ? ` Картад хүрэхэд ${fmtInt(cardRow.bet)} шаариг тавина.` : ""}
                 </p>
               </div>
-            ) : (
-              <p className="text-sm text-foreground/60">Ассан нүхнүүдээ тэмдэглэвэл зөвлөмж гарна.</p>
             )}
           </Card>
 
@@ -218,7 +301,7 @@ export function ActiveSession({ session }: { session: Session }) {
                   <NumberInput
                     id={id}
                     aria-label="Тавьсан шаариг"
-                    value={betText ?? String(advice.bet)}
+                    value={betText ?? String(suggested)}
                     onChange={setBetText}
                     className="text-center text-xl font-bold"
                   />

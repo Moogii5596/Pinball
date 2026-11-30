@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button, Card, Field, Notice, Segmented, Select, Stat, TextInput } from "@/components/ui";
 import { MonteCarloCard } from "@/components/MonteCarloCard";
+import { cardStats } from "@/lib/cards";
 import { useData } from "@/lib/data/store";
 import { downloadText, fmtDate, fmtDateTime, fmtInt, fmtPct, fmtSigned, toCsv, TX_LABEL } from "@/lib/format";
 import { averageCost, formatMnt, formatMntOrHint, ledger, moneySummary, monthlySummary, NO_PRICE_MESSAGE, sessionFlow, valueMnt } from "@/lib/money";
@@ -66,6 +67,8 @@ export default function ReportPage() {
   const avg = averageCost(txs);
   const mnt = (marbles: number) => formatMntOrHint(valueMnt(marbles, avg));
   const stats = playStats(rounds);
+  const cards = cardStats(rounds, settings.card_threshold);
+  const cardValue = settings.card_value_mnt;
   const rows = multiplierTable(rounds, MULTIPLIERS);
   const verdict = conclusion(rows);
   // "Equal odds" comparisons use the hole layout of the machine(s) actually in the report.
@@ -192,6 +195,32 @@ export default function ReportPage() {
           <Stat label="Цэвэр дүн" value={`${fmtSigned(stats.net)} шаариг`} sub={mnt(stats.net)} />
           <Stat label="Буцаалтын хувь" value={fmtPct(stats.returnRate)} sub={`тогтмол тавьсан бол ${fmtPct(stats.flatReturnRate)}`} />
         </div>
+      </Card>
+
+      <Card title={`Карт (нэг цохилтоор ${settings.card_threshold}+ шаариг)`}>
+        <div className="grid grid-cols-2 gap-3">
+          <Stat label="Нийт авсан карт" value={fmtInt(cards.cards)} sub={cardValue === null ? undefined : `үнэ цэнэ ${formatMnt(cards.cards * cardValue)}`} />
+          <Stat label="Нэг цохилтын хамгийн өндөр дүн" value={`${fmtInt(cards.bestPayout)} шаариг`} sub={mnt(cards.bestPayout)} />
+          <Stat
+            label="Нэг картад зарцуулсан"
+            value={cards.marblesPerCard === null ? "–" : `${fmtInt(cards.marblesPerCard)} шаариг`}
+            sub={cards.marblesPerCard === null ? "карт аваагүй байна" : mnt(cards.marblesPerCard)}
+          />
+          <Stat
+            label="Нэг картад тавьсан"
+            value={cards.wageredPerCard === null ? "–" : `${fmtInt(cards.wageredPerCard)} шаариг`}
+            sub={cards.wageredPerCard === null ? undefined : mnt(cards.wageredPerCard)}
+          />
+        </div>
+        <p className="mt-2 text-xs text-foreground/60">
+          Картыг цохилтуудаас тооцно: оносон цохилтын тавьсан × үржвэр нь босгод хүрсэн бол 1 карт. «Зарцуулсан» = шүүсэн цохилтуудын цэвэр
+          алдагдал ÷ карт (алдагдалгүй бол 0).
+          {cardValue !== null && cards.marblesPerCard !== null && avg !== null
+            ? cards.marblesPerCard * avg < cardValue
+              ? " Одоогоор нэг карт үнэ цэнээсээ хямд тусаж байна."
+              : " Одоогоор нэг карт үнэ цэнээсээ үнэтэй тусаж байна."
+            : ""}
+        </p>
       </Card>
 
       <Card title="Мөнгө (бүх салбар, бүх хугацаа)">

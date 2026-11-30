@@ -41,7 +41,9 @@ describe("backup", () => {
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.tables.machines[0]).toMatchObject({ hole_count: 12, lit_counts: {} });
-      expect(r.tables.settings[0]).toEqual({ id: u(9), min_bet: 5, max_bet: 0, kelly_fraction: 0.25 });
+      expect(r.tables.settings[0]).toEqual({
+        id: u(9), min_bet: 5, max_bet: 0, kelly_fraction: 0.25, card_threshold: 50, bet_mode: "protect", card_value_mnt: null,
+      });
     }
   });
 

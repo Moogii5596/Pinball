@@ -161,7 +161,8 @@ export function DataProvider({ userId, children }: { userId: string; children: R
   );
 
   const row = tables.settings[0];
-  const settings = useMemo(() => row ?? DEFAULT_SETTINGS, [row]);
+  // Rows saved by an older version may lack newer fields.
+  const settings = useMemo(() => ({ ...DEFAULT_SETTINGS, ...row }), [row]);
 
   const saveSettings = useCallback(
     (patch: Partial<Omit<Settings, "id">>) => {

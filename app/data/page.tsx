@@ -9,7 +9,7 @@ import { centerDeletions, machineDeletions, sessionDeletions } from "@/lib/data/
 import { newId, useAuth, useData } from "@/lib/data/store";
 import { downloadText, fmtDateTime, fmtInt, fmtSigned, parseIntInput, TX_LABEL } from "@/lib/format";
 import { balances, formatMnt, sessionFlow, validateLedger } from "@/lib/money";
-import { MULTIPLIERS, type KellyFractionSetting, type Machine, type MarblePackage, type MarbleTransaction, type TransactionType } from "@/lib/types";
+import { MULTIPLIERS, type BetMode, type KellyFractionSetting, type Machine, type MarblePackage, type MarbleTransaction, type TransactionType } from "@/lib/types";
 
 export default function DataPage() {
   return (
@@ -29,7 +29,18 @@ function SettingsCard() {
   const { settings, saveSettings } = useData();
   const [minBet, setMinBet] = useState(String(settings.min_bet));
   const [maxBet, setMaxBet] = useState(String(settings.max_bet));
+  const [threshold, setThreshold] = useState(String(settings.card_threshold));
+  const [cardValue, setCardValue] = useState(settings.card_value_mnt === null ? "" : String(settings.card_value_mnt));
   const [error, setError] = useState<string | null>(null);
+
+  function saveCard() {
+    const t = parseIntInput(threshold);
+    const v = cardValue === "" ? null : parseIntInput(cardValue);
+    if (t === null || t < 1) return setError("Картын босго 1-ээс багагүй байна.");
+    if (cardValue !== "" && (v === null || v < 0)) return setError("Картын үнэ цэнэ буруу байна.");
+    setError(null);
+    saveSettings({ card_threshold: t, card_value_mnt: v });
+  }
 
   function saveBets() {
     const min = parseIntInput(minBet);
@@ -49,9 +60,32 @@ function SettingsCard() {
             {(id) => <NumberInput id={id} value={maxBet} onChange={setMaxBet} onBlur={saveBets} />}
           </Field>
         </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Карт авах босго" hint="Нэг цохилтоор гарах шаариг">
+            {(id) => <NumberInput id={id} value={threshold} onChange={setThreshold} onBlur={saveCard} />}
+          </Field>
+          <Field label="Картын үнэ цэнэ ₮" hint="Нэг картын шагнал. Хоосон байж болно.">
+            {(id) => <NumberInput id={id} value={cardValue} onChange={setCardValue} onBlur={saveCard} />}
+          </Field>
+        </div>
         {error && <Notice tone="error">{error}</Notice>}
         <div>
-          <div className="mb-1 text-sm font-medium">Тавих хэмжээ</div>
+          <div className="mb-1 text-sm font-medium">Бооцооны горим</div>
+          <Segmented<BetMode>
+            label="Бооцооны горим"
+            value={settings.bet_mode}
+            onChange={(v) => saveSettings({ bet_mode: v })}
+            options={[
+              { value: "protect", label: "Ашиг хамгаалах" },
+              { value: "card", label: "Карт агнах" },
+            ]}
+          />
+          <p className="mt-1 text-xs text-foreground/60">
+            Ашиг хамгаалах: дунджаар алдагдлыг багасгана (Келли). Карт агнах: оновол картад хүрэх хамгийн бага бооцоог зөвлөнө.
+          </p>
+        </div>
+        <div>
+          <div className="mb-1 text-sm font-medium">Тавих хэмжээ (ашиг хамгаалах горимд)</div>
           <Segmented<KellyFractionSetting>
             label="Тавих хэмжээ"
             value={settings.kelly_fraction}

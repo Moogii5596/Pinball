@@ -69,6 +69,9 @@ const tablesSchema = z.object({
       min_bet: z.number().int().positive(),
       max_bet: z.number().int().nonnegative(),
       kelly_fraction: z.union([z.literal(0.25), z.literal(0.5), z.literal(1)]),
+      card_threshold: z.number().int().positive().default(50),
+      bet_mode: z.enum(["protect", "card"]).default("protect"),
+      card_value_mnt: z.number().int().nonnegative().nullable().default(null),
     }),
   ),
 });

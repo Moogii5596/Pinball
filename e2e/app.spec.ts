@@ -18,7 +18,7 @@ test("records rounds, advises the minimum bet without data, and settles the sess
   // Spec example: 80 marbles, no data, ×2 with 8 lit holes → 5.
   await page.getByRole("button", { name: "×2", exact: true }).click();
   for (let h = 1; h <= 8; h++) await litBoard(page).getByRole("button", { name: hole(h) }).click();
-  await expect(page.getByText("5 шаариг")).toBeVisible();
+  await expect(page.getByText("5 шаариг (5 дээр нэмэхгүй)")).toBeVisible();
   await expect(page.getByText("ойролцоогоор 750 ₮")).toBeVisible();
   await expect(page.getByText("Давуу тал батлагдаагүй")).toBeVisible();
   await landBoard(page).getByRole("button", { name: hole(3) }).click();
@@ -117,6 +117,53 @@ test("machine layout: asked on creation, learned from rounds, editable, used by 
   await dialog.getByLabel("×4 дээр асах нүхний тоо").fill("5");
   await dialog.getByRole("button", { name: "Хадгалах" }).click();
   await expect(page.getByText("10 нүх · ×2: 4, ×4: 5")).toBeVisible();
+});
+
+test("card goal: stake per multiplier, card hunting mode, card counted from a single hit", async ({ page }) => {
+  await login(page);
+  await page.getByLabel("×2 дээр асах нүхний тоо").fill("8");
+  await page.getByLabel("×10 дээр асах нүхний тоо").fill("1");
+  await startSession(page, { center: "Төв салбар", machine: "№3", buy: [100, 15000] });
+
+  // Protect mode still shows what it takes to reach a card: 50 / multiplier, rounded up.
+  const stakes = page.getByRole("list", { name: "Картад хүрэхэд тавих шаариг" }).getByRole("listitem");
+  await expect(stakes).toHaveText(["×225", "×413", "×69", "×87", "×105"]);
+
+  // The card's prize value decides whether hunting pays.
+  await page.getByRole("link", { name: "Дата" }).click();
+  await page.getByLabel("Картын үнэ цэнэ ₮").fill("3000");
+  await page.getByLabel("Картын үнэ цэнэ ₮").blur();
+  await page.getByRole("link", { name: "Тоглох" }).click();
+
+  await page.getByRole("button", { name: "Карт агнах" }).click();
+  const plan = page.locator("section", { hasText: "Карт: нэг цохилтоор 50+" });
+  // ×10, 1 lit hole of 12, no data yet: 12 rounds × 5 = 60 staked − 50 back = 10 marbles ≈ 1,500 ₮.
+  const x10 = plan.getByRole("row", { name: /^×10/ });
+  await expect(x10).toContainText("8.3%");
+  await expect(x10).toContainText("1,500 ₮");
+  await expect(x10).toContainText("ашигтай");
+  await expect(plan.getByRole("row", { name: /^×2 ★/ })).toContainText("+13 (ашиг)");
+  await expect(plan.getByRole("row", { name: /^×4/ })).toContainText("–");
+
+  // Hunting advice for the multiplier that came up.
+  await page.getByRole("button", { name: "×2", exact: true }).click();
+  for (let h = 1; h <= 8; h++) await litBoard(page).getByRole("button", { name: hole(h) }).click();
+  await expect(page.getByText("оновол 50 буцаж, карт авна")).toBeVisible();
+  await expect(page.getByLabel("Тавьсан шаариг")).toHaveValue("25");
+  await landBoard(page).getByRole("button", { name: hole(2) }).click();
+  await expect(page.getByText("КАРТ!")).toBeVisible();
+  await expect(header(page)).toContainText("Гарт125");
+
+  // A hit below the threshold is not a card.
+  await playRound(page, 2, null, 3, 24);
+  await expect(page.getByText("КАРТ!")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Тайлан" }).click();
+  const cards = page.locator("section", { hasText: "Нийт авсан карт" });
+  await expect(cards).toContainText("Нийт авсан карт1");
+  await expect(cards).toContainText("үнэ цэнэ 3,000 ₮");
+  await expect(cards).toContainText("Нэг цохилтын хамгийн өндөр дүн50 шаариг");
+  await expect(cards).toContainText("Нэг картад зарцуулсан0 шаариг");
 });
 
 test("report shows marbles and money, simulation, monthly summary and CSV export", async ({ page }) => {

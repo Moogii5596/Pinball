@@ -4,6 +4,7 @@ export type Multiplier = number;
 export type StopLimitUnit = "marbles" | "mnt";
 export type TransactionType = "buy" | "deposit" | "withdraw" | "spend" | "adjust";
 export type KellyFractionSetting = 0.25 | 0.5 | 1;
+export type BetMode = "protect" | "card";
 
 interface BaseRow {
   id: string;
@@ -76,12 +77,21 @@ export interface Settings extends BaseRow {
   /** 0 = unlimited. */
   max_bet: number;
   kelly_fraction: KellyFractionSetting;
+  /** A single hit paying at least this many marbles earns a card. */
+  card_threshold: number;
+  /** protect = Kelly sizing; card = smallest stake that reaches a card. */
+  bet_mode: BetMode;
+  /** What one card's prize is worth in ₮; null until entered. */
+  card_value_mnt: number | null;
 }
 
 export const DEFAULT_SETTINGS: Omit<Settings, "id"> = {
   min_bet: 5,
   max_bet: 0,
   kelly_fraction: 0.25,
+  card_threshold: 50,
+  bet_mode: "protect",
+  card_value_mnt: null,
 };
 
 export const MULTIPLIERS: readonly Multiplier[] = [2, 4, 6, 8, 10];
