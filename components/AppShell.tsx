@@ -85,7 +85,10 @@ function Shell({ children }: { children: React.ReactNode }) {
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3 p-3 pb-24">
         {loadError && (
           <Notice tone="warn">
-            Сүлжээгүй байна: төхөөрөмж дээрх хуулбараар ажиллаж байна. Бүртгэл хадгалагдаж, сүлжээ сэргэхэд илгээгдэнэ.{" "}
+            {/schema/i.test(loadError)
+              ? "Датабаазын pinball schema Data API-д нээгдээгүй байна (Supabase → Project Settings → Data API → Exposed schemas)."
+              : "Сервертэй холбогдож чадсангүй: төхөөрөмж дээрх хуулбараар ажиллаж байна."}{" "}
+            Бүртгэл төхөөрөмж дээр хадгалагдаж, холболт сэргэхэд илгээгдэнэ.{" "}
             <button type="button" className="min-h-11 font-semibold underline" onClick={() => void reload()}>
               Дахин оролдох
             </button>
