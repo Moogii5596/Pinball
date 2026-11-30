@@ -1,8 +1,11 @@
-export default function Home() {
-  return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-2 p-6">
-      <h1 className="text-2xl font-bold">Пинболл бүртгэл</h1>
-      <p>Апп бэлтгэгдэж байна.</p>
-    </main>
-  );
+"use client";
+
+import { ActiveSession } from "@/components/ActiveSession";
+import { StartForm } from "@/components/StartForm";
+import { useData } from "@/lib/data/store";
+
+export default function PlayPage() {
+  const { tables } = useData();
+  const active = tables.sessions.find((s) => s.ended_at === null);
+  return active ? <ActiveSession key={active.id} session={active} /> : <StartForm />;
 }

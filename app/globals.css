@@ -39,3 +39,18 @@ body {
   outline: 3px solid var(--duck);
   outline-offset: 2px;
 }
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  :root {
+    --background: #ffffff;
+    --foreground: #000000;
+    --surface: #ffffff;
+  }
+  section {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+}
