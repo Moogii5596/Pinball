@@ -158,6 +158,7 @@ describe("chi-square", () => {
     expect(r?.critical05).toBe(19.68);
     expect(r?.critical01).toBe(24.72);
     expect(hotColdHoles(skew).hot).toEqual([1]);
+    expect(hotColdHoles([2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])).toEqual({ hot: [], cold: [] });
   });
 
   it("distinguishes the 5% and 1% thresholds", () => {

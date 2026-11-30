@@ -8,12 +8,16 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:staging": "set -a && . ./.env.staging && set +a && next build",
+    "dev:local": "NEXT_PUBLIC_DATA_BACKEND=local next dev"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "recharts": "^3.11.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

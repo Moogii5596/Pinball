@@ -277,8 +277,9 @@ export function holeTable(counts: readonly number[]): HoleRow[] {
   }));
 }
 
-/** Holes whose landing count deviates from uniform by more than 2 standard residuals. */
+/** Holes deviating from uniform by more than 2 standard residuals. Empty below 60 rounds. */
 export function hotColdHoles(counts: readonly number[]): { hot: number[]; cold: number[] } {
+  if (sum(counts) < MIN_ROUNDS_FOR_CHI_SQUARE) return { hot: [], cold: [] };
   const rows = holeTable(counts);
   return {
     hot: rows.filter((r) => r.residual > 2).map((r) => r.hole),
