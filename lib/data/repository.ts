@@ -51,19 +51,22 @@ export interface Repository {
   loadAll(): Promise<Tables>;
   upsert<K extends TableName>(table: K, rows: RowOf<K>[]): Promise<void>;
   remove(table: TableName, ids: string[]): Promise<void>;
-  /** Deletes every row owned by the signed-in user. */
+  /** Deletes every pinball row. */
   clearAll(): Promise<void>;
 }
 
 export interface AuthUser {
   id: string;
-  email: string;
 }
 
+/** The server refused the admin password (wrong, changed, or temporarily locked). */
+export class PinError extends Error {}
+
+/** Sign-in is a single shared admin password; there are no per-person accounts. */
 export interface AuthApi {
   getUser(): Promise<AuthUser | null>;
   /** Resolves to an error message, or null on success. */
-  signIn(email: string, password: string): Promise<string | null>;
+  signIn(password: string): Promise<string | null>;
   signOut(): Promise<void>;
   onChange(cb: (user: AuthUser | null) => void): () => void;
 }

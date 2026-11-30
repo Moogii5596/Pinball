@@ -41,13 +41,12 @@ const listeners = new Set<(u: AuthUser | null) => void>();
 
 export const localAuth: AuthApi = {
   async getUser() {
-    const email = localStorage.getItem(USER_KEY);
-    return email ? { id: "local", email } : null;
+    return localStorage.getItem(USER_KEY) ? { id: "local" } : null;
   },
-  async signIn(email, password) {
-    if (!email || !password) return "Имэйл, нууц үгээ оруулна уу.";
-    localStorage.setItem(USER_KEY, email);
-    listeners.forEach((l) => l({ id: "local", email }));
+  async signIn(password) {
+    if (!password) return "Админ нууц үгээ оруулна уу.";
+    localStorage.setItem(USER_KEY, "1");
+    listeners.forEach((l) => l({ id: "local" }));
     return null;
   },
   async signOut() {

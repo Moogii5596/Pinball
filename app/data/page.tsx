@@ -481,7 +481,7 @@ function BackupCard() {
         <Button
           variant="danger"
           onClick={() => {
-            const answer = window.prompt('Зөвхөн таны бүх бичлэг устана, буцаах боломжгүй. Баталгаажуулахын тулд "УСТГА" гэж бичнэ үү.');
+            const answer = window.prompt('Пинболлын бүх бичлэг устана, буцаах боломжгүй. Баталгаажуулахын тулд "УСТГА" гэж бичнэ үү.');
             if (answer?.trim().toUpperCase() === "УСТГА") {
               clearAll();
               setMessage({ tone: "info", text: "Бүх датаг арилгалаа." });
@@ -496,7 +496,7 @@ function BackupCard() {
 }
 
 function AccountCard() {
-  const { user, signOut } = useAuth();
+  const { signOut } = useAuth();
   const { sync } = useData();
   return (
     <Card title="Синк ба бүртгэл">
@@ -507,7 +507,7 @@ function AccountCard() {
         </div>
         {sync.error && <Notice tone="error">Илгээж чадсангүй: {sync.error}. Автоматаар дахин оролдоно.</Notice>}
         <div className="flex items-center justify-between gap-2">
-          <span className="min-w-0 truncate">{user?.email}</span>
+          <span className="min-w-0 truncate">Админ нууц үгээр нэвтэрсэн</span>
           <Button
             onClick={() => {
               if (sync.pending > 0 && !window.confirm(`Илгээгдээгүй ${sync.pending} бичлэг байна. Гарвал алдагдана. Гарах уу?`)) return;

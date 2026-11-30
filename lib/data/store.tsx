@@ -8,6 +8,7 @@ import { applyOps, Outbox } from "./outbox";
 import {
   emptyTables,
   opSize,
+  PinError,
   TABLE_ORDER,
   type AuthUser,
   type RowOf,
@@ -21,7 +22,7 @@ export const newId = (): string => crypto.randomUUID();
 interface AuthState {
   user: AuthUser | null;
   ready: boolean;
-  signIn(email: string, password: string): Promise<string | null>;
+  signIn(password: string): Promise<string | null>;
   signOut(): Promise<void>;
 }
 
@@ -46,7 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AuthState>(
-    () => ({ user, ready, signIn: (e, p) => auth.signIn(e, p), signOut: () => auth.signOut() }),
+    () => ({ user, ready, signIn: (p) => auth.signIn(p), signOut: () => auth.signOut() }),
     [user, ready],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -91,7 +92,11 @@ export function DataProvider({ userId, children }: { userId: string; children: R
   const chain = useRef<Promise<void>>(Promise.resolve());
 
   const flush = useCallback(async () => {
-    setSync(await outbox.flush());
+    const result = await outbox.flush();
+    setSync(result);
+    // A refused password must not be retried on a timer: every wrong try counts toward the
+    // shared lockout. Queued writes stay on the device and go out after signing in again.
+    if (result.error && /PIN буруу/.test(result.error)) void auth.signOut();
   }, [outbox]);
 
   const enqueue = useCallback(
@@ -116,6 +121,11 @@ export function DataProvider({ userId, children }: { userId: string; children: R
       setTables(applyOps(server, await outbox.pendingOps()));
       setLoadError(null);
     } catch (e) {
+      // The admin password was changed or is wrong: back to the sign-in screen.
+      if (e instanceof PinError && /буруу|Нэвтрээгүй/.test(e.message)) {
+        void auth.signOut();
+        return;
+      }
       const cached = await outbox.readCache().catch(() => null);
       setTables(applyOps(cached ?? emptyTables(), await outbox.pendingOps().catch(() => [])));
       setLoadError(e instanceof Error ? e.message : String(e));

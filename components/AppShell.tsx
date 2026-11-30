@@ -24,7 +24,6 @@ export function SyncBadge() {
 
 function Login() {
   const { signIn } = useAuth();
-  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -32,7 +31,7 @@ function Login() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError(await signIn(email.trim(), password).catch(() => "Сүлжээний алдаа. Дахин оролдоно уу."));
+    setError(await signIn(password).catch(() => "Сүлжээний алдаа. Дахин оролдоно уу."));
     setBusy(false);
   }
 
@@ -44,12 +43,7 @@ function Login() {
       </div>
       <Card>
         <form onSubmit={submit} className="flex flex-col gap-3">
-          <Field label="Имэйл">
-            {(id) => (
-              <TextInput id={id} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-            )}
-          </Field>
-          <Field label="Нууц үг">
+          <Field label="Админ нууц үг">
             {(id) => (
               <TextInput
                 id={id}

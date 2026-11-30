@@ -2,8 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 export async function login(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Имэйл").fill("test@example.mn");
-  await page.getByLabel("Нууц үг").fill("secret");
+  await page.getByLabel("Админ нууц үг").fill("secret");
   await page.getByRole("button", { name: "Нэвтрэх" }).click();
   await expect(page.getByRole("heading", { name: "Тоглолт эхлүүлэх" })).toBeVisible();
 }
