@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+:root {
+  --duck: #ffcf33;
+  --led: #d9261c;
+  --ink: #17203a;
+  --sky: #e8f1fa;
+  --background: var(--sky);
+  --foreground: var(--ink);
+  --surface: #ffffff;
+}
+
+@theme inline {
+  --color-duck: var(--duck);
+  --color-led: var(--led);
+  --color-ink: var(--ink);
+  --color-sky: var(--sky);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0e1426;
+    --foreground: #e8f1fa;
+    --surface: #17203a;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 3px solid var(--duck);
+  outline-offset: 2px;
+}
