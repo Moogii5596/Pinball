@@ -15,11 +15,13 @@ import {
   holeCounts,
   holeTable,
   hotColdHoles,
+  mergeLayouts,
   MIN_ROUNDS_FOR_CHI_SQUARE,
   multiplierTable,
   payout,
   playStats,
   roundNet,
+  uniformHitRate,
   VERDICT_LABEL,
 } from "@/lib/stats";
 import { MULTIPLIERS } from "@/lib/types";
@@ -66,7 +68,10 @@ export default function ReportPage() {
   const stats = playStats(rounds);
   const rows = multiplierTable(rounds, MULTIPLIERS);
   const verdict = conclusion(rows);
-  const counts = holeCounts(rounds, settings.hole_count);
+  // "Equal odds" comparisons use the hole layout of the machine(s) actually in the report.
+  const machineIds = new Set(machineId ? [machineId] : sessions.map((s) => s.machine_id));
+  const layout = mergeLayouts(tables.machines.filter((m) => machineIds.has(m.id)));
+  const counts = holeCounts(rounds, layout.holeCount);
   const holes = holeTable(counts);
   const chi = chiSquareUniform(counts);
   const hotCold = hotColdHoles(counts);
@@ -244,7 +249,7 @@ export default function ReportPage() {
                   <XAxis dataKey="hole" tick={{ fontSize: 11, fill: "currentColor" }} />
                   <YAxis tick={{ fontSize: 11, fill: "currentColor" }} width={32} unit="%" />
                   <Tooltip formatter={(v) => [`${v}%`, "унасан"]} labelFormatter={(l) => `${l}-р нүх`} />
-                  <ReferenceLine y={100 / settings.hole_count} stroke="currentColor" strokeDasharray="4 4" />
+                  <ReferenceLine y={100 / layout.holeCount} stroke="currentColor" strokeDasharray="4 4" />
                   <Bar dataKey="share" fill="#FFCF33" stroke="#17203A" isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
@@ -270,7 +275,7 @@ export default function ReportPage() {
 
       <Card title="Үржвэр бүрээр">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[34rem] text-right text-sm">
+          <table className="w-full min-w-[38rem] text-right text-sm">
             <thead className="text-xs text-foreground/60">
               <tr>
                 <th className="py-1 text-left">Үржвэр</th>
@@ -278,6 +283,7 @@ export default function ReportPage() {
                 <th>Давтамж</th>
                 <th>Оносон</th>
                 <th>Хувь</th>
+                <th>Тэнцүү бол</th>
                 <th>Босго</th>
                 <th>Дундаж өгөөж</th>
                 <th>Дүгнэлт</th>
@@ -291,6 +297,7 @@ export default function ReportPage() {
                   <td>{fmtPct(r.count ? r.frequency : null)}</td>
                   <td>{fmtInt(r.hits)}</td>
                   <td>{fmtPct(r.hitRate)}</td>
+                  <td>{fmtPct(uniformHitRate(layout.litCounts[String(r.multiplier)], layout.holeCount))}</td>
                   <td>{fmtPct(r.breakEven)}</td>
                   <td>{r.flatReturn === null ? "–" : `×${r.flatReturn.toFixed(2)}`}</td>
                   <td className={r.verdict === "losing" ? "text-led" : ""}>{VERDICT_LABEL[r.verdict]}</td>
@@ -299,7 +306,7 @@ export default function ReportPage() {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-foreground/60">Дундаж өгөөж: 1 шаариг тавихад дунджаар буцах шаариг (оносон хувь × үржвэр). 30-аас цөөн цохилттой бол дүгнэлт гаргахгүй.</p>
+        <p className="mt-2 text-xs text-foreground/60">«Тэнцүү бол»: нүх бүр тэнцүү магадлалтай үед оноох хувь (тухайн машины асах нүхний тоо ÷ нийт нүх); машины тохиргоо тодорхойгүй эсвэл машинууд зөрвөл «–». Дундаж өгөөж: 1 шаариг тавихад дунджаар буцах шаариг (оносон хувь × үржвэр). 30-аас цөөн цохилттой бол дүгнэлт гаргахгүй.</p>
       </Card>
 
       <Card title={`Тоглолтууд (${sessions.length})`}>
@@ -393,6 +400,7 @@ export default function ReportPage() {
       <MonteCarloCard
         observed={rows.map((r) => ({ multiplier: r.multiplier, count: r.count, hits: r.hits }))}
         settings={settings}
+        layout={layout}
         defaultStart={money.hand > 0 ? money.hand : 100}
       />
 

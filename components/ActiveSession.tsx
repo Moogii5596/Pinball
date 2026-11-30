@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { averageCost, balances, formatMnt, NO_PRICE_MESSAGE, sessionFlow, sessionHand, sessionPaidMnt } from "@/lib/money";
-import { breakEven, holeCounts, litProbability, recommendBet } from "@/lib/stats";
+import { breakEven, holeCounts, learnLitCounts, litProbability, recommendBet, sameLitCounts } from "@/lib/stats";
 import { fmtInt, fmtPct, fmtSigned, parseIntInput } from "@/lib/format";
 import { newId, useData } from "@/lib/data/store";
-import { MULTIPLIERS, type MarbleTransaction, type Session } from "@/lib/types";
+import { DEFAULT_HOLE_COUNT, MULTIPLIERS, type MarbleTransaction, type Session } from "@/lib/types";
 import { HoleBoard } from "./HoleBoard";
 import { emptySource, resolveSource, SourceFields } from "./SourceFields";
 import { Button, Card, Field, Modal, Notice, NumberInput, Stat } from "./ui";
@@ -15,6 +15,8 @@ export function ActiveSession({ session }: { session: Session }) {
   const machine = tables.machines.find((m) => m.id === session.machine_id);
   const center = tables.centers.find((c) => c.id === machine?.center_id);
   const txs = tables.marble_transactions;
+  const holeCount = machine?.hole_count ?? DEFAULT_HOLE_COUNT;
+  const litCounts = machine?.lit_counts ?? {};
 
   const hand = sessionHand(session.id, txs, tables.rounds);
   const stored = balances(txs, tables.rounds).stored;
@@ -25,8 +27,8 @@ export function ActiveSession({ session }: { session: Session }) {
   // Probabilities use this machine's rounds only.
   const counts = useMemo(() => {
     const sessionIds = new Set(tables.sessions.filter((s) => s.machine_id === session.machine_id).map((s) => s.id));
-    return holeCounts(tables.rounds.filter((r) => sessionIds.has(r.session_id)), settings.hole_count);
-  }, [tables.sessions, tables.rounds, session.machine_id, settings.hole_count]);
+    return holeCounts(tables.rounds.filter((r) => sessionIds.has(r.session_id)), holeCount);
+  }, [tables.sessions, tables.rounds, session.machine_id, holeCount]);
 
   const sessionRounds = tables.rounds
     .filter((r) => r.session_id === session.id)
@@ -38,7 +40,7 @@ export function ActiveSession({ session }: { session: Session }) {
   const [betText, setBetText] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"add" | "end" | null>(null);
 
-  const expectedLit = multiplier === null ? null : (settings.lit_counts[String(multiplier)] ?? null);
+  const expectedLit = multiplier === null ? null : (litCounts[String(multiplier)] ?? null);
   const est = litProbability(counts, lit);
   const advice =
     multiplier === null
@@ -59,14 +61,14 @@ export function ActiveSession({ session }: { session: Session }) {
   else if (bet > hand) betError = `Гарт ${fmtInt(hand)} шаариг л байна.`;
   else if (settings.max_bet > 0 && bet > settings.max_bet) betError = `Дээд бооцоо ${settings.max_bet}.`;
 
-  const litReady = lit.length > 0 && lit.length < settings.hole_count;
+  const litReady = lit.length > 0 && lit.length < holeCount;
   const canRecord = multiplier !== null && litReady && betError === null;
 
   function pickMultiplier(m: number) {
     setMultiplier(m);
     setBetText(null);
     const pattern = tables.lit_patterns.find((p) => p.machine_id === session.machine_id && p.multiplier === m);
-    setLit(pattern ? pattern.holes.filter((h) => h <= settings.hole_count) : []);
+    setLit(pattern ? pattern.holes.filter((h) => h <= holeCount) : []);
   }
 
   function toggleLit(hole: number) {
@@ -87,6 +89,13 @@ export function ActiveSession({ session }: { session: Session }) {
         hit: lit.includes(hole),
       },
     ]);
+    // Learn this machine's lit count per multiplier from what was actually marked.
+    if (machine) {
+      const sessionIds = new Set(tables.sessions.filter((s) => s.machine_id === machine.id).map((s) => s.id));
+      const history = tables.rounds.filter((r) => sessionIds.has(r.session_id)).sort((a, b) => (a.at < b.at ? -1 : 1));
+      const learned = learnLitCounts(machine.lit_counts, [...history, { multiplier, lit_holes: lit }]);
+      if (!sameLitCounts(learned, machine.lit_counts)) upsert("machines", [{ ...machine, lit_counts: learned }]);
+    }
     const existing = tables.lit_patterns.find((p) => p.machine_id === session.machine_id && p.multiplier === multiplier);
     upsert("lit_patterns", [{ id: existing?.id ?? newId(), machine_id: session.machine_id, multiplier, holes: lit }]);
     setMultiplier(null);
@@ -164,10 +173,10 @@ export function ActiveSession({ session }: { session: Session }) {
               </span>
             }
           >
-            <HoleBoard holeCount={settings.hole_count} lit={lit} onTap={toggleLit} label="Ассан нүхнүүдийг тэмдэглэх" />
+            <HoleBoard holeCount={holeCount} lit={lit} onTap={toggleLit} label="Ассан нүхнүүдийг тэмдэглэх" />
             {expectedLit !== null && lit.length !== expectedLit && (
-              <p className="mt-2 text-xs text-foreground/60">
-                ×{multiplier} үед ихэвчлэн {expectedLit} нүх асдаг. Машин дээрхтэй тааруулж тэмдэглээрэй.
+              <p role="status" className="mt-2 rounded-xl border-l-4 border-duck bg-duck/20 px-3 py-2 text-sm">
+                ×{multiplier} дээр ихэвчлэн {expectedLit} нүх асдаг, та {lit.length}-г тэмдэглэлээ. Зөв бол үргэлжлүүлээрэй.
               </p>
             )}
           </Card>
@@ -223,7 +232,7 @@ export function ActiveSession({ session }: { session: Session }) {
           </Card>
 
           <Card title="3. Бөмбөлөг унасан нүх">
-            <HoleBoard holeCount={settings.hole_count} lit={lit} onTap={record} disabled={!canRecord} label="Бөмбөлөг унасан нүхийг бүртгэх" />
+            <HoleBoard holeCount={holeCount} lit={lit} onTap={record} disabled={!canRecord} label="Бөмбөлөг унасан нүхийг бүртгэх" />
             <p className="mt-2 text-xs text-foreground/60">Нүхийг дарахад цохилт шууд бүртгэгдэнэ.</p>
           </Card>
         </>

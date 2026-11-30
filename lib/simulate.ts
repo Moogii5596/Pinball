@@ -134,8 +134,9 @@ export interface ObservedMultiplier {
 
 /**
  * Turns observed results into simulation inputs. Each multiplier's hit rate is shrunk toward the
- * no-skill expectation (lit holes / all holes) with the weight of `holeCount` prior rounds,
- * so thin data cannot produce an imaginary edge.
+ * machine's equal-odds expectation (lit holes / all holes) with the weight of `holeCount` prior
+ * rounds, so thin data cannot produce an imaginary edge. When the machine's lit count for a
+ * multiplier is unknown, the prior is the break-even rate 1 / multiplier.
  */
 export function simMultipliers(
   observed: readonly ObservedMultiplier[],
@@ -143,7 +144,8 @@ export function simMultipliers(
   litCounts: Record<string, number>,
 ): SimMultiplier[] {
   return observed.map((o) => {
-    const prior = (litCounts[String(o.multiplier)] ?? 1) / holeCount;
+    const lit = litCounts[String(o.multiplier)];
+    const prior = lit === undefined ? 1 / o.multiplier : Math.min(1, lit / holeCount);
     const n = o.count + holeCount;
     const pTrue = (o.hits + prior * holeCount) / n;
     const sd = Math.sqrt((pTrue * (1 - pTrue)) / (n + 1));

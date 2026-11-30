@@ -18,7 +18,13 @@ export interface Center extends BaseRow {
 export interface Machine extends BaseRow {
   center_id: string;
   name: string;
+  /** Total holes on this machine. */
+  hole_count: number;
+  /** Lit holes per multiplier, e.g. {"2": 8}. Missing keys are unknown and get learned from rounds. */
+  lit_counts: Record<string, number>;
 }
+
+export const DEFAULT_HOLE_COUNT = 12;
 
 export interface Session extends BaseRow {
   machine_id: string;
@@ -70,16 +76,12 @@ export interface Settings extends BaseRow {
   /** 0 = unlimited. */
   max_bet: number;
   kelly_fraction: KellyFractionSetting;
-  hole_count: number;
-  lit_counts: Record<string, number>;
 }
 
 export const DEFAULT_SETTINGS: Omit<Settings, "id"> = {
   min_bet: 5,
   max_bet: 0,
   kelly_fraction: 0.25,
-  hole_count: 12,
-  lit_counts: { "2": 8, "4": 6, "6": 4, "8": 2, "10": 1 },
 };
 
 export const MULTIPLIERS: readonly Multiplier[] = [2, 4, 6, 8, 10];

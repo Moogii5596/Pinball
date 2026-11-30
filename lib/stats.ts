@@ -304,3 +304,73 @@ export const CONCLUSION_TEXT: Record<Conclusion, string> = {
   "no-edge": "Давуу тал батлагдаагүй: хамгийн бага бооцоогоор тоглохыг зөвлөнө.",
   losing: "Энэ машин дээр тоглолт алдагдалтай байгаа нь батлагдсан.",
 };
+
+/** Evidence needed before observed rounds overrule a lit count that is already stored. */
+export const MIN_ROUNDS_TO_OVERRULE = 3;
+
+/**
+ * Learns how many holes light up per multiplier from what the player actually marked.
+ * For each multiplier the most frequent marked count wins (ties go to the most recent).
+ * An unknown multiplier is filled in from the first round; a stored value is only replaced
+ * once the winning count has been seen at least three times, so one slip does not flip it.
+ */
+export function learnLitCounts(
+  current: Readonly<Record<string, number>>,
+  rounds: readonly Pick<Round, "multiplier" | "lit_holes">[],
+): Record<string, number> {
+  const tallies = new Map<number, Map<number, { n: number; last: number }>>();
+  rounds.forEach((r, i) => {
+    const size = r.lit_holes.length;
+    if (size === 0) return;
+    let tally = tallies.get(r.multiplier);
+    if (!tally) tallies.set(r.multiplier, (tally = new Map()));
+    const t = tally.get(size) ?? { n: 0, last: i };
+    tally.set(size, { n: t.n + 1, last: i });
+  });
+  const next: Record<string, number> = { ...current };
+  for (const [multiplier, tally] of tallies) {
+    let best = { size: 0, n: 0, last: -1 };
+    for (const [size, t] of tally) {
+      if (t.n > best.n || (t.n === best.n && t.last > best.last)) best = { size, ...t };
+    }
+    const key = String(multiplier);
+    const stored = current[key];
+    if (stored === undefined || (best.size !== stored && best.n >= MIN_ROUNDS_TO_OVERRULE)) next[key] = best.size;
+  }
+  return next;
+}
+
+export const sameLitCounts = (a: Readonly<Record<string, number>>, b: Readonly<Record<string, number>>): boolean => {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) if (a[k] !== b[k]) return false;
+  return true;
+};
+
+/** Hit probability if every hole were equally likely: lit holes / all holes. Null when unknown. */
+export function uniformHitRate(litCount: number | undefined, holeCount: number): number | null {
+  if (litCount === undefined || holeCount <= 0) return null;
+  return litCount / holeCount;
+}
+
+export interface Layout {
+  holeCount: number;
+  litCounts: Record<string, number>;
+}
+
+/**
+ * Layout to compare against when a report covers several machines: the largest hole count,
+ * and a lit count only where every machine that knows it agrees.
+ */
+export function mergeLayouts(machines: readonly { hole_count: number; lit_counts: Record<string, number> }[]): Layout {
+  if (machines.length === 0) return { holeCount: 12, litCounts: {} };
+  if (machines.length === 1) return { holeCount: machines[0].hole_count, litCounts: { ...machines[0].lit_counts } };
+  const sameHoles = machines.every((m) => m.hole_count === machines[0].hole_count);
+  const litCounts: Record<string, number> = {};
+  if (sameHoles) {
+    for (const key of new Set(machines.flatMap((m) => Object.keys(m.lit_counts)))) {
+      const values = new Set(machines.map((m) => m.lit_counts[key]).filter((v) => v !== undefined));
+      if (values.size === 1) litCounts[key] = [...values][0];
+    }
+  }
+  return { holeCount: Math.max(...machines.map((m) => m.hole_count)), litCounts };
+}

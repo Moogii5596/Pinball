@@ -7,6 +7,10 @@ import {
   holeCounts,
   holeProbabilities,
   hotColdHoles,
+  learnLitCounts,
+  mergeLayouts,
+  sameLitCounts,
+  uniformHitRate,
   kellyFraction,
   litProbability,
   multiplierTable,
@@ -198,6 +202,8 @@ describe("monte carlo", () => {
 
   it("derives cautious inputs from observed data", () => {
     const lit = { "2": 8, "10": 1 };
+    const [unknown] = simMultipliers([{ multiplier: 4, count: 0, hits: 0 }], 12, lit);
+    expect(unknown.pTrue).toBeCloseTo(0.25, 12);
     const [none] = simMultipliers([{ multiplier: 2, count: 0, hits: 0 }], 12, lit);
     expect(none.pTrue).toBeCloseTo(8 / 12, 12);
     expect(none.pLo * 2).toBeLessThan(1);
@@ -205,5 +211,47 @@ describe("monte carlo", () => {
     const [some] = simMultipliers([{ multiplier: 10, count: 12, hits: 12 }], 12, lit);
     expect(some.pTrue).toBeCloseTo(13 / 24, 12);
     expect(some.pLo).toBeLessThan(some.pTrue);
+  });
+});
+
+describe("machine layout", () => {
+  const marked = (multiplier: number, size: number) => ({ multiplier, lit_holes: Array.from({ length: size }, (_, i) => i + 1) });
+
+  it("fills in an unknown lit count from the first round", () => {
+    expect(learnLitCounts({}, [marked(2, 4)])).toEqual({ "2": 4 });
+    expect(learnLitCounts({ "4": 6 }, [marked(2, 4), marked(10, 1)])).toEqual({ "2": 4, "4": 6, "10": 1 });
+  });
+
+  it("takes the most frequent marked count, ties going to the latest", () => {
+    expect(learnLitCounts({}, [marked(2, 3), marked(2, 4), marked(2, 4)])).toEqual({ "2": 4 });
+    expect(learnLitCounts({}, [marked(2, 4), marked(2, 3)])).toEqual({ "2": 3 });
+  });
+
+  it("corrects a wrong stored value only after three matching rounds", () => {
+    const wrong = { "2": 8 };
+    expect(learnLitCounts(wrong, [marked(2, 4)])).toEqual({ "2": 8 });
+    expect(learnLitCounts(wrong, [marked(2, 4), marked(2, 4)])).toEqual({ "2": 8 });
+    expect(learnLitCounts(wrong, [marked(2, 4), marked(2, 4), marked(2, 4)])).toEqual({ "2": 4 });
+    // one slip against a well-established count changes nothing
+    expect(learnLitCounts({ "2": 4 }, [marked(2, 4), marked(2, 4), marked(2, 4), marked(2, 3)])).toEqual({ "2": 4 });
+  });
+
+  it("compares lit counts and computes the equal-odds hit rate", () => {
+    expect(sameLitCounts({ "2": 4 }, { "2": 4 })).toBe(true);
+    expect(sameLitCounts({ "2": 4 }, { "2": 4, "4": 2 })).toBe(false);
+    expect(uniformHitRate(4, 10)).toBe(0.4);
+    expect(uniformHitRate(undefined, 12)).toBeNull();
+  });
+
+  it("merges layouts across machines conservatively", () => {
+    expect(mergeLayouts([])).toEqual({ holeCount: 12, litCounts: {} });
+    expect(mergeLayouts([{ hole_count: 10, lit_counts: { "2": 4 } }])).toEqual({ holeCount: 10, litCounts: { "2": 4 } });
+    const same: { hole_count: number; lit_counts: Record<string, number> }[] = [
+      { hole_count: 12, lit_counts: { "2": 8, "4": 6 } },
+      { hole_count: 12, lit_counts: { "2": 8, "4": 5 } },
+      { hole_count: 12, lit_counts: {} },
+    ];
+    expect(mergeLayouts(same)).toEqual({ holeCount: 12, litCounts: { "2": 8 } });
+    expect(mergeLayouts([{ hole_count: 12, lit_counts: { "2": 8 } }, { hole_count: 10, lit_counts: { "2": 8 } }])).toEqual({ holeCount: 12, litCounts: {} });
   });
 });

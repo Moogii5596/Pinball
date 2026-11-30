@@ -5,6 +5,7 @@ import { balances } from "@/lib/money";
 import { parseIntInput } from "@/lib/format";
 import { newId, useData } from "@/lib/data/store";
 import type { StopLimitUnit } from "@/lib/types";
+import { emptyMachineConfig, MachineConfigFields, resolveMachineConfig } from "./MachineConfigFields";
 import { emptySource, resolveSource, SourceFields } from "./SourceFields";
 import { Button, Card, Field, Notice, NumberInput, Segmented, Select, TextInput } from "./ui";
 
@@ -20,6 +21,7 @@ export function StartForm() {
   const machinesHere = tables.machines.filter((m) => m.center_id === centerId);
   const [machineId, setMachineId] = useState(lastMachine?.id ?? machinesHere[0]?.id ?? NEW);
   const [machineName, setMachineName] = useState("");
+  const [machineConfig, setMachineConfig] = useState(emptyMachineConfig);
   const [source, setSource] = useState(emptySource);
   const [limit, setLimit] = useState("");
   const [unit, setUnit] = useState<StopLimitUnit>("marbles");
@@ -33,6 +35,8 @@ export function StartForm() {
     const stop = limit === "" ? null : parseIntInput(limit);
     if (centerId === NEW && !centerName.trim()) return setError("Салбарын нэрээ оруулна уу.");
     if (machineValue === NEW && !machineName.trim()) return setError("Машины нэрээ оруулна уу.");
+    const config = resolveMachineConfig(machineValue === NEW ? machineConfig : emptyMachineConfig);
+    if (config.error !== null) return setError(config.error);
     if (src.error) return setError(src.error);
     if (limit !== "" && (stop === null || stop <= 0)) return setError("Зогсох хязгаар буруу байна.");
 
@@ -44,7 +48,7 @@ export function StartForm() {
     let mId = machineValue;
     if (mId === NEW) {
       mId = newId();
-      upsert("machines", [{ id: mId, center_id: cId, name: machineName.trim() }]);
+      upsert("machines", [{ id: mId, center_id: cId, name: machineName.trim(), hole_count: config.hole_count, lit_counts: config.lit_counts }]);
     }
     const now = new Date().toISOString();
     const sessionId = newId();
@@ -94,9 +98,12 @@ export function StartForm() {
           )}
         </Field>
         {machineValue === NEW && (
-          <Field label="Шинэ машины нэр">
-            {(id) => <TextInput id={id} value={machineName} onChange={(e) => setMachineName(e.target.value)} />}
-          </Field>
+          <>
+            <Field label="Шинэ машины нэр">
+              {(id) => <TextInput id={id} value={machineName} onChange={(e) => setMachineName(e.target.value)} />}
+            </Field>
+            <MachineConfigFields value={machineConfig} onChange={setMachineConfig} />
+          </>
         )}
 
         <h3 className="mt-2 text-sm font-bold">Шааригийн эх үүсвэр</h3>

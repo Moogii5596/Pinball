@@ -31,7 +31,15 @@ export function applyOp(tables: Tables, op: WriteOp): Tables {
   return { ...tables, [op.table]: [...kept, ...op.rows] };
 }
 
-export const applyOps = (tables: Tables, ops: readonly WriteOp[]): Tables => ops.reduce(applyOp, tables);
+/** Fills fields that rows saved by an older version of the app do not have. */
+export function normalize(tables: Tables): Tables {
+  return {
+    ...tables,
+    machines: tables.machines.map((m) => ({ ...m, hole_count: m.hole_count ?? 12, lit_counts: m.lit_counts ?? {} })),
+  };
+}
+
+export const applyOps = (tables: Tables, ops: readonly WriteOp[]): Tables => normalize(ops.reduce(applyOp, tables));
 
 export interface FlushResult {
   pending: number;

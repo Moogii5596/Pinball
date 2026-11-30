@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fmtInt, fmtPct, fmtSigned, parseIntInput } from "@/lib/format";
 import { simMultipliers, type ObservedMultiplier, type SimResult, type SimSummary } from "@/lib/simulate";
+import type { Layout } from "@/lib/stats";
 import type { Settings } from "@/lib/types";
 import { Button, Card, Field, Notice, NumberInput } from "./ui";
 
@@ -12,10 +13,13 @@ const TRIALS = 5000;
 export function MonteCarloCard({
   observed,
   settings,
+  layout,
   defaultStart,
 }: {
   observed: ObservedMultiplier[];
   settings: Omit<Settings, "id">;
+  /** Hole layout of the machine(s) in the report. */
+  layout: Layout;
   defaultStart: number;
 }) {
   const [start, setStart] = useState(String(defaultStart));
@@ -52,7 +56,7 @@ export function MonteCarloCard({
       minBet: settings.min_bet,
       maxBet: settings.max_bet,
       kellyShare: settings.kelly_fraction,
-      multipliers: simMultipliers(observed, settings.hole_count, settings.lit_counts),
+      multipliers: simMultipliers(observed, layout.holeCount, layout.litCounts),
       seed: Date.now() % 2147483647,
     });
   }

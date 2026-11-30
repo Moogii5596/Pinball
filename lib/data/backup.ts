@@ -8,7 +8,16 @@ const holes = z.array(z.number().int().min(1)).max(64);
 
 const tablesSchema = z.object({
   centers: z.array(z.object({ ...base, name: z.string().min(1) })),
-  machines: z.array(z.object({ ...base, center_id: id, name: z.string().min(1) })),
+  machines: z.array(
+    z.object({
+      ...base,
+      center_id: id,
+      name: z.string().min(1),
+      // Older backups have no per-machine layout.
+      hole_count: z.number().int().min(2).max(64).default(12),
+      lit_counts: z.record(z.string(), z.number().int().positive()).default({}),
+    }),
+  ),
   sessions: z.array(
     z.object({
       ...base,
@@ -60,8 +69,6 @@ const tablesSchema = z.object({
       min_bet: z.number().int().positive(),
       max_bet: z.number().int().nonnegative(),
       kelly_fraction: z.union([z.literal(0.25), z.literal(0.5), z.literal(1)]),
-      hole_count: z.number().int().min(2).max(64),
-      lit_counts: z.record(z.string(), z.number().int().positive()),
     }),
   ),
 });

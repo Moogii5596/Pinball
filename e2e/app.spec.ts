@@ -79,6 +79,46 @@ test("warns at the stop limit and when marbles run out", async ({ page }) => {
   await expect(page.getByRole("button", { name: "×2", exact: true })).toBeDisabled();
 });
 
+test("machine layout: asked on creation, learned from rounds, editable, used by the report", async ({ page }) => {
+  await login(page);
+  // A 10-hole machine where only ×4 is known up front; ×2 is left blank.
+  await page.getByLabel("Нийт нүхний тоо").fill("10");
+  await page.getByLabel("×4 дээр асах нүхний тоо").fill("3");
+  await startSession(page, { center: "Төв салбар", machine: "Арван нүхт", buy: [100, 15000] });
+
+  await page.getByRole("button", { name: "×2", exact: true }).click();
+  await expect(litBoard(page).getByRole("button")).toHaveCount(10);
+  await expect(page.getByText("0 ассан")).toBeVisible();
+  for (const h of [1, 2, 3, 4]) await litBoard(page).getByRole("button", { name: hole(h) }).click();
+  await landBoard(page).getByRole("button", { name: hole(1) }).click();
+
+  // Learned from the first round: ×2 lights 4 holes. Marking 3 only warns, it does not block.
+  await page.getByRole("button", { name: "×2", exact: true }).click();
+  await expect(page.getByText("4 / 4 ассан")).toBeVisible();
+  await litBoard(page).getByRole("button", { name: hole(4) }).click();
+  await expect(page.getByText("×2 дээр ихэвчлэн 4 нүх асдаг, та 3-г тэмдэглэлээ")).toBeVisible();
+  await landBoard(page).getByRole("button", { name: hole(9) }).click();
+  await expect(page.getByText("алдсан −5")).toBeVisible();
+
+  // The report's equal-odds column uses this machine: ×2 → 4/10, ×4 → 3/10.
+  await page.getByRole("link", { name: "Тайлан" }).click();
+  const table = page.locator("section", { hasText: "Үржвэр бүрээр" });
+  await expect(table.getByRole("row", { name: /^×2/ })).toContainText("40.0%");
+  await expect(table.getByRole("row", { name: /^×4/ })).toContainText("30.0%");
+
+  // The layout can be corrected at any time.
+  await page.getByRole("link", { name: "Дата" }).click();
+  await expect(page.getByText("10 нүх · ×2: 4, ×4: 3")).toBeVisible();
+  await page.getByRole("button", { name: "Тохиргоо", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("×4 дээр асах нүхний тоо").fill("12");
+  await dialog.getByRole("button", { name: "Хадгалах" }).click();
+  await expect(dialog.getByText("×4 дээр асах нүхний тоо 1-ээс 9-ийн хооронд байна.")).toBeVisible();
+  await dialog.getByLabel("×4 дээр асах нүхний тоо").fill("5");
+  await dialog.getByRole("button", { name: "Хадгалах" }).click();
+  await expect(page.getByText("10 нүх · ×2: 4, ×4: 5")).toBeVisible();
+});
+
 test("report shows marbles and money, simulation, monthly summary and CSV export", async ({ page }) => {
   await login(page);
   await startSession(page, { center: "Төв салбар", machine: "№3", buy: [100, 15000] });

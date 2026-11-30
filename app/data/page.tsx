@@ -2,13 +2,14 @@
 
 import { useRef, useState } from "react";
 import { SyncBadge } from "@/components/AppShell";
+import { emptyMachineConfig, MachineConfigFields, machineConfigOf, resolveMachineConfig } from "@/components/MachineConfigFields";
 import { Button, Card, Field, Modal, Notice, NumberInput, Segmented, Select, TextInput } from "@/components/ui";
 import { makeBackup, parseBackup } from "@/lib/data/backup";
 import { centerDeletions, machineDeletions, sessionDeletions } from "@/lib/data/cascade";
 import { newId, useAuth, useData } from "@/lib/data/store";
 import { downloadText, fmtDateTime, fmtInt, fmtSigned, parseIntInput, TX_LABEL } from "@/lib/format";
 import { balances, formatMnt, sessionFlow, validateLedger } from "@/lib/money";
-import type { KellyFractionSetting, MarblePackage, MarbleTransaction, TransactionType } from "@/lib/types";
+import { MULTIPLIERS, type KellyFractionSetting, type Machine, type MarblePackage, type MarbleTransaction, type TransactionType } from "@/lib/types";
 
 export default function DataPage() {
   return (
@@ -137,23 +138,25 @@ function PackageForm({ pkg, onClose }: { pkg: MarblePackage | null; onClose: () 
 function PlacesCard() {
   const { tables, upsert, remove } = useData();
   const [error, setError] = useState<string | null>(null);
+  const [machineForm, setMachineForm] = useState<{ centerId: string; machine: Machine | null } | null>(null);
 
-  function rename(kind: "centers" | "machines", id: string, current: string) {
+  function renameCenter(id: string, current: string) {
     const name = window.prompt("Шинэ нэр", current)?.trim();
-    if (!name) return;
-    if (kind === "centers") upsert("centers", [{ ...tables.centers.find((c) => c.id === id)!, name }]);
-    else upsert("machines", [{ ...tables.machines.find((m) => m.id === id)!, name }]);
+    if (name) upsert("centers", [{ ...tables.centers.find((c) => c.id === id)!, name }]);
   }
 
-  function add(kind: "centers" | "machines", centerId?: string) {
-    const name = window.prompt(kind === "centers" ? "Салбарын нэр" : "Машины нэр")?.trim();
-    if (!name) return;
-    if (kind === "centers") upsert("centers", [{ id: newId(), name }]);
-    else if (centerId) upsert("machines", [{ id: newId(), center_id: centerId, name }]);
+  function addCenter() {
+    const name = window.prompt("Салбарын нэр")?.trim();
+    if (name) upsert("centers", [{ id: newId(), name }]);
   }
+
+  const layoutText = (m: Machine) => {
+    const known = MULTIPLIERS.filter((x) => m.lit_counts[String(x)] !== undefined).map((x) => `×${x}: ${m.lit_counts[String(x)]}`);
+    return `${m.hole_count} нүх · ${known.length ? known.join(", ") : "асах нүхний тоо тодорхойгүй"}`;
+  };
 
   return (
-    <Card title="Салбар ба машин" action={<Button onClick={() => add("centers")}>+ Салбар</Button>}>
+    <Card title="Салбар ба машин" action={<Button onClick={addCenter}>+ Салбар</Button>}>
       {error && <Notice tone="error">{error}</Notice>}
       <ul className="flex flex-col gap-3 text-sm">
         {tables.centers.map((c) => (
@@ -161,7 +164,7 @@ function PlacesCard() {
             <div className="flex items-center justify-between gap-2">
               <strong className="min-w-0 truncate">{c.name}</strong>
               <span className="flex shrink-0 gap-1">
-                <Button variant="ghost" onClick={() => rename("centers", c.id, c.name)}>Нэр солих</Button>
+                <Button variant="ghost" onClick={() => renameCenter(c.id, c.name)}>Нэр солих</Button>
                 <Button
                   variant="ghost"
                   onClick={() => {
@@ -180,9 +183,12 @@ function PlacesCard() {
             <ul className="mt-1 divide-y divide-foreground/10 pl-3">
               {tables.machines.filter((m) => m.center_id === c.id).map((m) => (
                 <li key={m.id} className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate">{m.name}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate">{m.name}</span>
+                    <span className="block truncate text-xs text-foreground/60">{layoutText(m)}</span>
+                  </span>
                   <span className="flex shrink-0 gap-1">
-                    <Button variant="ghost" onClick={() => rename("machines", m.id, m.name)}>Нэр солих</Button>
+                    <Button variant="ghost" onClick={() => setMachineForm({ centerId: c.id, machine: m })}>Тохиргоо</Button>
                     <Button
                       variant="ghost"
                       onClick={() => {
@@ -195,12 +201,41 @@ function PlacesCard() {
                 </li>
               ))}
             </ul>
-            <Button variant="ghost" className="mt-1" onClick={() => add("machines", c.id)}>+ Машин</Button>
+            <Button variant="ghost" className="mt-1" onClick={() => setMachineForm({ centerId: c.id, machine: null })}>+ Машин</Button>
           </li>
         ))}
         {tables.centers.length === 0 && <li className="text-foreground/60">Салбар алга.</li>}
       </ul>
+      {machineForm && <MachineForm centerId={machineForm.centerId} machine={machineForm.machine} onClose={() => setMachineForm(null)} />}
     </Card>
+  );
+}
+
+function MachineForm({ centerId, machine, onClose }: { centerId: string; machine: Machine | null; onClose: () => void }) {
+  const { upsert } = useData();
+  const [name, setName] = useState(machine?.name ?? "");
+  const [config, setConfig] = useState(machine ? machineConfigOf(machine) : emptyMachineConfig);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Modal title={machine ? "Машины тохиргоо" : "Машин нэмэх"} onClose={onClose}>
+      <Field label="Машины нэр">{(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+      <MachineConfigFields value={config} onChange={setConfig} />
+      {error && <Notice tone="error">{error}</Notice>}
+      <Button
+        variant="primary"
+        onClick={() => {
+          const resolved = resolveMachineConfig(config);
+          if (!name.trim()) return setError("Машины нэрээ оруулна уу.");
+          if (resolved.error !== null) return setError(resolved.error);
+          upsert("machines", [
+            { ...machine, id: machine?.id ?? newId(), center_id: centerId, name: name.trim(), hole_count: resolved.hole_count, lit_counts: resolved.lit_counts },
+          ]);
+          onClose();
+        }}
+      >
+        Хадгалах
+      </Button>
+    </Modal>
   );
 }
 
