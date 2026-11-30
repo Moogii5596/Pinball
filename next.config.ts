@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
-// Static export for GitHub Pages: https://moogii5596.github.io/Pinball/
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "/Pinball";
+// Static export. Hosted at the domain root on Vercel; set NEXT_PUBLIC_BASE_PATH for a sub-path host.
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 const nextConfig: NextConfig = {
   output: "export",
