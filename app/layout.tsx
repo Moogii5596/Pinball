@@ -13,7 +13,7 @@ export const viewport: Viewport = {
   themeColor: "#17203A",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="mn" className="h-full antialiased">
       <body className="min-h-full flex flex-col">

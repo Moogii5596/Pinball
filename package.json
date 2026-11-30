@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "build:staging": "set -a && . ./.env.staging && set +a && next build",
     "dev:local": "NEXT_PUBLIC_DATA_BACKEND=local next dev"
