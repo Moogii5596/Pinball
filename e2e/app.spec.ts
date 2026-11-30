@@ -270,3 +270,37 @@ test("opens and keeps recording with no network (PWA)", async ({ page, context }
   await page.getByRole("link", { name: "Дата" }).click();
   await expect(page.getByRole("heading", { name: "Тохиргоо" })).toBeVisible();
 });
+
+test("plays the marble game: free shots cost nothing, added гантиг multiply or are lost", async ({ page }) => {
+  await login(page);
+  await page.getByRole("link", { name: "Тоглоом" }).click();
+  const balance = page.locator("main section").first();
+  await expect(balance).toContainText("Гантиг (оноо)0");
+
+  await page.getByRole("button", { name: "Цохих" }).click();
+  await expect(page.getByRole("status")).toContainText(/Оносон! \+[2-5] гантиг|Оносонгүй/, { timeout: 20_000 });
+  await expect(balance).toContainText("1 цохилт");
+
+  // Nothing to add yet: staking is refused until the player has гантиг.
+  await expect(page.getByRole("button", { name: "Цохих" })).toBeEnabled({ timeout: 5_000 });
+  await page.getByRole("button", { name: "Гантиг нэмэх" }).click();
+  const had = Number((await balance.innerText()).match(/\(оноо\)\s*(\d+)/)?.[1]);
+  await page.getByLabel("Нэмэх гантиг").fill("999");
+  await expect(page.getByText(/гантиг л байна|Гантиг алга/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Цохих" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "Гантиг авах" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "50 гантиг" }).click();
+  await page.getByLabel("Нэмэх гантиг").fill("10");
+  await page.getByRole("button", { name: "×4", exact: true }).click();
+  await expect(page.getByText("Онвол +30 гантиг · алдвал −10 гантиг")).toBeVisible();
+  await page.getByRole("button", { name: "Цохих" }).click();
+  const status = page.getByRole("status");
+  await expect(status).toContainText(/\+30 гантиг|−10 гантиг/, { timeout: 20_000 });
+  const won = (await status.innerText()).includes("+30");
+  await expect(balance).toContainText(`Гантиг (оноо)${had + 50 + (won ? 30 : -10)}`);
+
+  // The score survives a reload.
+  await page.reload();
+  await expect(balance).toContainText(`Гантиг (оноо)${had + 50 + (won ? 30 : -10)}`);
+});

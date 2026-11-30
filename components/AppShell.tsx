@@ -8,6 +8,7 @@ import { Button, Card, Field, Notice, TextInput } from "./ui";
 
 const TABS = [
   { href: "/", label: "Тоглох", icon: "●" },
+  { href: "/games", label: "Тоглоом", icon: "◉" },
   { href: "/report", label: "Тайлан", icon: "▥" },
   { href: "/data", label: "Дата", icon: "⚙" },
 ] as const;

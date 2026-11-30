@@ -2,7 +2,7 @@
 // It finds what to cache by crawling the exported pages, so it needs no build step.
 const CACHE = "pinball-v1";
 const BASE = new URL("./", self.location).pathname; // "/" or "/sub-path/"
-const PAGES = ["", "report/", "data/"].map((p) => BASE + p);
+const PAGES = ["", "games/", "report/", "data/"].map((p) => BASE + p);
 const EXTRA = ["manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"].map((p) => BASE + p);
 const RSC = ["index.txt", "__next._full.txt", "__next._tree.txt", "__next.__PAGE__.txt"];
 const ASSET = /(?:\/_next\/|\b)static\/(?:chunks|media|css)\/[A-Za-z0-9._~\/-]+\.(?:js|css|woff2)/g;
