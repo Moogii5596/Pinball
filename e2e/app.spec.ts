@@ -150,6 +150,19 @@ test("card goal: stake per multiplier, card hunting mode, card counted from a si
   for (let h = 1; h <= 8; h++) await litBoard(page).getByRole("button", { name: hole(h) }).click();
   await expect(page.getByText("оновол 50 буцаж, карт авна")).toBeVisible();
   await expect(page.getByLabel("Тавьсан шаариг")).toHaveValue("25");
+  // Live outcome line under the stake: updates with the stake and the multiplier.
+  const stake = page.locator("section", { hasText: "Тавьсан шаариг" }).last();
+  await expect(stake).toContainText("Оновол: 50 шаариг (+25)КАРТ!");
+  await expect(stake).toContainText("Алдвал: −25 шаариг");
+  await page.getByLabel("Тавьсан шаариг").fill("24");
+  await expect(stake).toContainText("Оновол: 48 шаариг (+24)");
+  await expect(stake.getByText("КАРТ!")).toHaveCount(0);
+  await page.getByRole("button", { name: "×4", exact: true }).click();
+  await page.getByLabel("Тавьсан шаариг").fill("13");
+  await expect(stake).toContainText("Оновол: 52 шаариг (+39)КАРТ!");
+  await page.getByRole("button", { name: "×2", exact: true }).click();
+  for (let h = 1; h <= 8; h++) await litBoard(page).getByRole("button", { name: hole(h) }).click();
+  await expect(stake).toContainText("Оновол: 50 шаариг (+25)КАРТ!");
   await landBoard(page).getByRole("button", { name: hole(2) }).click();
   await expect(page.getByText("КАРТ!")).toBeVisible();
   await expect(header(page)).toContainText("Гарт125");

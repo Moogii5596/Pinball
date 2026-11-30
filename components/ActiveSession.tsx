@@ -310,6 +310,15 @@ export function ActiveSession({ session }: { session: Session }) {
                 +
               </Button>
             </div>
+            {bet !== null && bet > 0 && (
+              <div className="mt-2" aria-live="polite">
+                <p className="text-base font-semibold">
+                  Оновол: {fmtInt(bet * multiplier)} шаариг (+{fmtInt(bet * (multiplier - 1))})
+                  {bet * multiplier >= settings.card_threshold && <strong className="ml-2 rounded bg-duck px-1.5 py-0.5 text-ink">КАРТ!</strong>}
+                </p>
+                <p className="text-xs text-foreground/60">Алдвал: −{fmtInt(bet)} шаариг</p>
+              </div>
+            )}
             {betError && <p className="mt-2 text-sm text-led">{betError}</p>}
           </Card>
 
