@@ -133,10 +133,16 @@ function Gate({ children }: { children: React.ReactNode }) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
-    // The service worker only exists in production builds (scripts/build-sw.mjs).
+    // Development builds change too often to cache.
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
     const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-    navigator.serviceWorker.register(`${base}/sw.js`, { scope: `${base}/` }).catch(() => undefined);
+    navigator.serviceWorker
+      .register(`${base}/sw.js`, { scope: `${base}/` })
+      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => {
+        if (navigator.onLine) reg.active?.postMessage("precache");
+      })
+      .catch(() => undefined);
   }, []);
   return (
     <AuthProvider>

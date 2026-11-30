@@ -157,4 +157,9 @@ test("opens and keeps recording with no network (PWA)", async ({ page, context }
   await expect(page.getByText("Тоглолтын үзүүлэлт")).toBeVisible();
   await page.reload();
   await expect(page.getByText("Тоглолтын үзүүлэлт")).toBeVisible();
+  // Lazily loaded code (the simulation worker) must be available offline too.
+  await page.getByRole("button", { name: "Төсөөлөх" }).click();
+  await expect(page.getByRole("row", { name: /Зөвлөмжөөр/ })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("link", { name: "Дата" }).click();
+  await expect(page.getByRole("heading", { name: "Тохиргоо" })).toBeVisible();
 });

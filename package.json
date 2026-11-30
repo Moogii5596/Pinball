@@ -4,12 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/build-sw.mjs",
+    "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "build:staging": "set -a && . ./.env.staging && set +a && next build && node scripts/build-sw.mjs",
+    "build:staging": "set -a && . ./.env.staging && set +a && next build",
     "dev:local": "NEXT_PUBLIC_DATA_BACKEND=local next dev",
     "e2e": "playwright test"
   },
