@@ -1,0 +1,515 @@
+@import "tailwindcss";
+
+/*
+ * Гялбаа: a late-night arcade cabinet in lacquered Mongolian red, turquoise and brass.
+ * Dark only, on purpose: it is a lit cabinet in a dim room.
+ */
+:root {
+  --ink: #120e0c;
+  --panel: #1b1513;
+  --panel-2: #241b17;
+  --face: #0f1b1c;
+  --lacquer: #d0492f;
+  --lacquer-deep: #8e2a19;
+  --turq: #43d2c0;
+  --gold: #ffd04f;
+  --brass: #d6a44a;
+  --brass-dark: #6e4614;
+  --cream: #f3e9d2;
+  --muted: #a39887;
+  --display: "Unbounded", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .055 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Alkhan khee: the Mongolian hammer pattern, as a repeating brass band. */
+  --khee: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='14' viewBox='0 0 24 14'%3E%3Cpath d='M0 12.5H24M3 12.5V2H15V9.5H8V5.5H11.5M15 2H21V12.5' fill='none' stroke='%23d6a44a' stroke-width='1.5' stroke-linecap='square'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background:
+    var(--grain),
+    radial-gradient(120% 70% at 50% -10%, #2a1b14 0%, var(--ink) 60%);
+  background-color: var(--ink);
+  color: var(--cream);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* ---------- Lobby ---------- */
+
+.lobby {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: max(20px, env(safe-area-inset-top)) 16px 40px;
+}
+
+.marquee {
+  text-align: center;
+  padding: 18px 0 26px;
+}
+
+.khee {
+  height: 14px;
+  background: var(--khee) repeat-x center / 24px 14px;
+  opacity: 0.75;
+}
+
+.wordmark {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(52px, 15vw, 104px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  margin: 22px 0 10px;
+  color: #fff4dc;
+  text-shadow:
+    0 0 1px #fff,
+    0 0 10px rgba(255, 208, 79, 0.55),
+    0 0 26px rgba(208, 73, 47, 0.7),
+    0 0 60px rgba(208, 73, 47, 0.35);
+}
+
+/* One tube in the sign is tired and flickers now and then. */
+.flicker {
+  animation: tired-tube 7s infinite;
+}
+
+@keyframes tired-tube {
+  0%, 18%, 20%, 22%, 61%, 100% {
+    opacity: 1;
+  }
+  19%, 21%, 62% {
+    opacity: 0.25;
+    text-shadow: none;
+  }
+}
+
+.tagline {
+  color: var(--muted);
+  font-size: 15px;
+  max-width: 30rem;
+  margin: 0 auto 22px;
+  line-height: 1.5;
+}
+
+.games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid rgba(214, 164, 74, 0.18);
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+}
+
+.card .art {
+  display: block;
+  width: 100%;
+  height: 150px;
+  background: var(--face);
+  border-bottom: 1px solid rgba(214, 164, 74, 0.18);
+  padding: 10px 12px 4px;
+}
+
+.card-body {
+  padding: 14px 16px 18px;
+}
+
+.card h2 {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+
+.card p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.card-live {
+  border-color: rgba(214, 164, 74, 0.55);
+  box-shadow: 0 0 0 1px rgba(208, 73, 47, 0.25), 0 18px 40px -22px rgba(208, 73, 47, 0.7);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card-live:hover {
+  transform: translateY(-2px) rotate(-0.3deg);
+  box-shadow: 0 0 0 1px rgba(255, 208, 79, 0.5), 0 22px 48px -20px rgba(208, 73, 47, 0.85);
+}
+
+.card-cta {
+  display: inline-block;
+  margin-top: 12px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--gold);
+}
+
+.card-soon .art {
+  filter: saturate(0.6) brightness(0.8);
+}
+
+/* A rubber stamp, slightly crooked, the way a real one lands. */
+.stamp {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  transform: rotate(-7deg);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lacquer);
+  border: 2px solid var(--lacquer);
+  border-radius: 4px;
+  padding: 2px 7px;
+  opacity: 0.85;
+  background: rgba(18, 14, 12, 0.6);
+}
+
+.lobby-foot {
+  margin-top: 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.reminder {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cream);
+  font-size: 14px;
+}
+
+.reminder select {
+  min-height: 44px;
+  background: var(--panel-2);
+  border: 1px solid rgba(214, 164, 74, 0.35);
+  border-radius: 10px;
+  padding: 0 10px;
+  color: var(--cream);
+}
+
+/* ---------- Play ---------- */
+
+.play {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: max(6px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom));
+  gap: 6px;
+}
+
+.play-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.play-top h1 {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.back {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(214, 164, 74, 0.35);
+  color: var(--gold);
+  font-size: 18px;
+}
+
+.icon-btn[aria-pressed="false"] {
+  color: var(--muted);
+}
+
+.hud {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: 8px;
+}
+
+.hud span {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.hud strong {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.hud-score strong {
+  color: var(--gold);
+  text-shadow: 0 0 14px rgba(255, 208, 79, 0.35);
+}
+
+.hud-best {
+  text-align: right;
+}
+
+.hud-best strong {
+  font-size: 17px;
+  color: var(--cream);
+}
+
+.pips {
+  display: flex;
+  gap: 4px;
+  padding-bottom: 6px;
+}
+
+.pips i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(243, 233, 210, 0.12);
+}
+
+.pips i.on {
+  background: radial-gradient(circle at 35% 30%, #fff, var(--cream) 45%, #8d8574);
+}
+
+.calm-note {
+  font-size: 12px;
+  color: var(--turq);
+  padding-bottom: 6px;
+}
+
+.board-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The cabinet: lacquered frame, brass inner line, four screws. */
+.cabinet {
+  position: relative;
+  padding: 7px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, var(--lacquer) 0%, var(--lacquer-deep) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 20px 50px -20px rgba(0, 0, 0, 0.9),
+    0 0 40px -12px rgba(208, 73, 47, 0.5);
+}
+
+.cabinet::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 208, 79, 0.55);
+  pointer-events: none;
+}
+
+.cabinet::after {
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 6px 6px, #f6d38a 1.2px, #6e4614 2.4px, transparent 3px) top left / 50% 50% no-repeat,
+    radial-gradient(circle at calc(100% - 6px) 6px, #f6d38a 1.2px, #6e4614 2.4px, transparent 3px) top right / 50% 50% no-repeat,
+    radial-gradient(circle at 6px calc(100% - 6px), #f6d38a 1.2px, #6e4614 2.4px, transparent 3px) bottom left / 50% 50% no-repeat,
+    radial-gradient(circle at calc(100% - 6px) calc(100% - 6px), #f6d38a 1.2px, #6e4614 2.4px, transparent 3px) bottom right / 50% 50% no-repeat;
+}
+
+.board {
+  display: block;
+  border-radius: 9px;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.overlay {
+  position: absolute;
+  inset: 18% 8%;
+  margin: auto;
+  max-width: 320px;
+  height: fit-content;
+  padding: 22px 20px;
+  border-radius: 16px;
+  background: rgba(18, 14, 12, 0.92);
+  border: 1px solid rgba(255, 208, 79, 0.45);
+  box-shadow: 0 30px 60px -20px #000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+  text-align: center;
+}
+
+.overlay-soft {
+  border-color: rgba(67, 210, 192, 0.5);
+}
+
+.overlay-kicker {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.overlay-score {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 48px;
+  color: var(--gold);
+  line-height: 1;
+}
+
+.overlay-sub {
+  color: var(--cream);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.seg {
+  display: flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(243, 233, 210, 0.07);
+}
+
+.seg button {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.seg button[aria-pressed="true"] {
+  background: var(--panel-2);
+  color: var(--cream);
+  box-shadow: inset 0 0 0 1px rgba(214, 164, 74, 0.45);
+}
+
+/* Arcade buttons: they sit on a lip and press down. */
+.btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 14px;
+  transition: transform 0.06s ease, box-shadow 0.06s ease;
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, #ffdc78, var(--gold) 55%, #e4ac2a);
+  color: #2a1606;
+  box-shadow: 0 3px 0 #8a5a12, 0 8px 18px -8px rgba(255, 208, 79, 0.7);
+}
+
+.btn-primary:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8a5a12;
+}
+
+.btn-primary:disabled {
+  opacity: 0.4;
+}
+
+.btn-ghost {
+  color: var(--cream);
+  border: 1px solid rgba(214, 164, 74, 0.35);
+}
+
+.btn-ghost[aria-pressed="true"] {
+  color: var(--turq);
+  border-color: rgba(67, 210, 192, 0.6);
+}
+
+.drop-btn {
+  flex: 1;
+}
+
+.hint {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.loading {
+  padding: 40px;
+  text-align: center;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flicker {
+    animation: none;
+  }
+  .card-live,
+  .btn {
+    transition: none;
+  }
+}
+
+@media (max-height: 640px) {
+  .hint {
+    display: none;
+  }
+}
