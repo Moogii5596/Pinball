@@ -271,36 +271,48 @@ test("opens and keeps recording with no network (PWA)", async ({ page, context }
   await expect(page.getByRole("heading", { name: "Тохиргоо" })).toBeVisible();
 });
 
-test("plays the marble game: free shots cost nothing, added гантиг multiply or are lost", async ({ page }) => {
+/** Holds the plunger long enough for a full-power shot. */
+async function shoot(page: import("@playwright/test").Page) {
+  await expect(page.getByRole("button", { name: /^Цохих/ })).toBeEnabled({ timeout: 10_000 });
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(1_200);
+  await page.keyboard.up("Space");
+}
+
+test("plays space pinball: free shots cost nothing, added гантиг multiply or are lost", async ({ page }) => {
+  test.setTimeout(150_000);
   await login(page);
   await page.getByRole("link", { name: "Тоглоом" }).click();
   const balance = page.locator("main section").first();
+  const status = page.getByRole("status");
   await expect(balance).toContainText("Гантиг (оноо)0");
 
-  await page.getByRole("button", { name: "Цохих" }).click();
-  await expect(page.getByRole("status")).toContainText(/Оносон! \+[2-5] гантиг|Оносонгүй/, { timeout: 20_000 });
+  // Once launched, the plunger button turns into the two flipper buttons.
+  await shoot(page);
+  await expect(page.getByRole("button", { name: "◀ Зүүн" })).toBeVisible();
+  await expect(status).toContainText(/Оносон! \+[2-5] гантиг|Шаариг үнэгүй/, { timeout: 70_000 });
   await expect(balance).toContainText("1 цохилт");
 
-  // Nothing to add yet: staking is refused until the player has гантиг.
-  await expect(page.getByRole("button", { name: "Цохих" })).toBeEnabled({ timeout: 5_000 });
+  await expect(page.getByRole("button", { name: /^Цохих/ })).toBeEnabled({ timeout: 10_000 });
   await page.getByRole("button", { name: "Гантиг нэмэх" }).click();
   const had = Number((await balance.innerText()).match(/\(оноо\)\s*(\d+)/)?.[1]);
   await page.getByLabel("Нэмэх гантиг").fill("999");
   await expect(page.getByText(/гантиг л байна|Гантиг алга/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Цохих" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Цохих/ })).toBeDisabled();
 
   await page.getByRole("button", { name: "Гантиг авах" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "50 гантиг" }).click();
   await page.getByLabel("Нэмэх гантиг").fill("10");
   await page.getByRole("button", { name: "×4", exact: true }).click();
   await expect(page.getByText("Онвол +30 гантиг · алдвал −10 гантиг")).toBeVisible();
-  await page.getByRole("button", { name: "Цохих" }).click();
-  const status = page.getByRole("status");
-  await expect(status).toContainText(/\+30 гантиг|−10 гантиг/, { timeout: 20_000 });
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await shoot(page);
+  await expect(status).toContainText(/\+30 гантиг|−10 гантиг/, { timeout: 70_000 });
   const won = (await status.innerText()).includes("+30");
-  await expect(balance).toContainText(`Гантиг (оноо)${had + 50 + (won ? 30 : -10)}`);
+  const expected = `Гантиг (оноо)${had + 50 + (won ? 30 : -10)}`;
+  await expect(balance).toContainText(expected);
 
   // The score survives a reload.
   await page.reload();
-  await expect(balance).toContainText(`Гантиг (оноо)${had + 50 + (won ? 30 : -10)}`);
+  await expect(balance).toContainText(expected);
 });

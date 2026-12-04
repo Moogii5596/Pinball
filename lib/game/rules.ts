@@ -1,23 +1,23 @@
 /**
  * Game rules. Шаариг (the ball) is free and unlimited. Гантиг is the score:
- * a free shot that lands in a lit hole earns 2–5, and a player may add гантиг to a shot
- * to multiply them on a hit or lose them on a miss. Гантиг never converts back to money.
+ * a free shot that sinks into a lit gate earns 2–5, and a player may add гантиг to a shot
+ * to multiply them on a hit or lose them on a miss. A drain is a miss. Гантиг never converts back to money.
  */
-import { BOARD, type Rng } from "./physics";
+import { GATES, type Rng } from "./table";
 
 export const GAME_MULTIPLIERS = [2, 4, 6, 8, 10] as const;
 export type GameMultiplier = (typeof GAME_MULTIPLIERS)[number];
 
 export const FREE_REWARD_MIN = 2;
 export const FREE_REWARD_MAX = 5;
-const FREE_LIT = 4;
-/** Lit holes out of 12: the higher the multiplier, the fewer holes win. */
-const STAKE_LIT: Record<GameMultiplier, number> = { 2: 5, 4: 3, 6: 2, 8: 1, 10: 1 };
+const FREE_LIT = 3;
+/** Lit gates out of 8: the higher the multiplier, the fewer gates win. */
+const STAKE_LIT: Record<GameMultiplier, number> = { 2: 4, 4: 2, 6: 1, 8: 1, 10: 1 };
 
 export type Round = {
-  /** 1-based lit holes, ascending. */
+  /** 1-based lit gates, ascending. */
   lit: number[];
-  /** Free shots only: гантиг earned per lit hole. */
+  /** Free shots only: гантиг earned per lit gate. */
   rewards: Record<number, number>;
 };
 
@@ -25,9 +25,9 @@ export function litCount(multiplier: GameMultiplier | null): number {
   return multiplier === null ? FREE_LIT : STAKE_LIT[multiplier];
 }
 
-/** Lights random holes for the next shot. `multiplier` is null for a free shot. */
+/** Lights random gates for the next shot. `multiplier` is null for a free shot. */
 export function newRound(multiplier: GameMultiplier | null, rng: Rng): Round {
-  const holes = Array.from({ length: BOARD.holeCount }, (_, i) => i + 1);
+  const holes = Array.from({ length: GATES.length }, (_, i) => i + 1);
   for (let i = holes.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [holes[i], holes[j]] = [holes[j], holes[i]];
@@ -42,10 +42,10 @@ export function newRound(multiplier: GameMultiplier | null, rng: Rng): Round {
 
 export type Outcome = { hit: boolean; /** Change in гантиг. */ delta: number };
 
-/** `stake` 0 with a null multiplier is a free shot. */
-export function settle(round: Round, multiplier: GameMultiplier | null, stake: number, landed: number): Outcome {
-  const hit = round.lit.includes(landed);
-  if (multiplier === null) return { hit, delta: hit ? (round.rewards[landed] ?? 0) : 0 };
+/** `stake` 0 with a null multiplier is a free shot. `gate` is null when the ball drained. */
+export function settle(round: Round, multiplier: GameMultiplier | null, stake: number, gate: number | null): Outcome {
+  const hit = gate !== null && round.lit.includes(gate);
+  if (multiplier === null) return { hit, delta: hit && gate !== null ? (round.rewards[gate] ?? 0) : 0 };
   return { hit, delta: hit ? stake * (multiplier - 1) : -stake };
 }
 
