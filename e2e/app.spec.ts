@@ -279,18 +279,17 @@ async function shoot(page: import("@playwright/test").Page) {
   await page.keyboard.up("Space");
 }
 
-test("plays space pinball: free shots cost nothing, added гантиг multiply or are lost", async ({ page }) => {
-  test.setTimeout(150_000);
+test("plays the space marble board: free shots cost nothing, added гантиг multiply or are lost", async ({ page }) => {
+  test.setTimeout(90_000);
   await login(page);
   await page.getByRole("link", { name: "Тоглоом" }).click();
   const balance = page.locator("main section").first();
   const status = page.getByRole("status");
   await expect(balance).toContainText("Гантиг (оноо)0");
 
-  // Once launched, the plunger button turns into the two flipper buttons.
   await shoot(page);
-  await expect(page.getByRole("button", { name: "◀ Зүүн" })).toBeVisible();
-  await expect(status).toContainText(/Оносон! \+[2-5] гантиг|Шаариг үнэгүй/, { timeout: 70_000 });
+  await expect(page.getByRole("button", { name: "Шаариг явж байна…" })).toBeDisabled();
+  await expect(status).toContainText(/\d+-р нүх\. (Оносон! \+[2-5] гантиг|Оносонгүй)/, { timeout: 40_000 });
   await expect(balance).toContainText("1 цохилт");
 
   await expect(page.getByRole("button", { name: /^Цохих/ })).toBeEnabled({ timeout: 10_000 });
@@ -307,7 +306,7 @@ test("plays space pinball: free shots cost nothing, added гантиг multiply 
   await expect(page.getByText("Онвол +30 гантиг · алдвал −10 гантиг")).toBeVisible();
   await page.locator("body").click({ position: { x: 5, y: 5 } });
   await shoot(page);
-  await expect(status).toContainText(/\+30 гантиг|−10 гантиг/, { timeout: 70_000 });
+  await expect(status).toContainText(/\+30 гантиг|−10 гантиг/, { timeout: 40_000 });
   const won = (await status.innerText()).includes("+30");
   const expected = `Гантиг (оноо)${had + 50 + (won ? 30 : -10)}`;
   await expect(balance).toContainText(expected);

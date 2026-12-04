@@ -17,15 +17,12 @@ import {
 } from "@/lib/game/rules";
 import {
   BUMPERS,
-  type Ending,
-  FLIPPER_R,
-  flipperTip,
-  FUEL_SECONDS,
-  GATE_R,
-  GATES,
-  type Input,
+  DIVIDERS,
+  HOLE_COUNT,
+  holeCenterX,
   KICKERS,
   launch,
+  LANE_GATE,
   LANE_X,
   mulberry32,
   newSim,
@@ -33,10 +30,13 @@ import {
   PINS,
   PLUNGER_REST,
   type Sim,
+  SLOT_TOP,
+  SLOT_W,
   STEP,
   step,
   TABLE,
   WALLS,
+  WINGS,
 } from "@/lib/game/table";
 
 type Mode = "free" | "stake";
@@ -66,7 +66,7 @@ function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) 
   ctx.arc(x, y, r, 0, Math.PI * 2);
 }
 
-type View = { sim: Sim; bet: Bet; charge: number; landedGate: number | null };
+type View = { sim: Sim; bet: Bet; charge: number; landedHole: number | null };
 
 function draw(ctx: CanvasRenderingContext2D, v: View) {
   const { sim, bet } = v;
@@ -93,7 +93,7 @@ function draw(ctx: CanvasRenderingContext2D, v: View) {
   ctx.shadowColor = NEON;
   ctx.shadowBlur = 8;
   ctx.beginPath();
-  for (const w of WALLS) {
+  for (const w of [...WALLS, ...WINGS, ...(sim.exited ? [LANE_GATE] : [])]) {
     ctx.moveTo(w.a.x, w.a.y);
     ctx.lineTo(w.b.x, w.b.y);
   }
@@ -112,35 +112,41 @@ function draw(ctx: CanvasRenderingContext2D, v: View) {
   });
   ctx.shadowBlur = 0;
 
-  // Gates are portals: lit ones pay.
+  // Holes along the bottom: lit ones pay.
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  GATES.forEach((g, i) => {
-    const gate = i + 1;
-    const lit = bet.round.lit.includes(gate);
-    const landed = v.landedGate === gate;
-    const portal = ctx.createRadialGradient(g.x, g.y, 1, g.x, g.y, GATE_R);
-    portal.addColorStop(0, "#000000");
-    portal.addColorStop(0.7, lit ? "#5c0a1c" : "#0b1230");
-    portal.addColorStop(1, lit ? LED : "#3b4a80");
-    ctx.fillStyle = portal;
-    if (lit || landed) {
-      ctx.shadowColor = landed ? "#ffffff" : LED;
-      ctx.shadowBlur = landed ? 20 : 12;
-    }
-    circle(ctx, g.x, g.y, GATE_R);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = lit ? LED : "rgba(150,170,230,0.5)";
-    ctx.lineWidth = 1.5;
-    circle(ctx, g.x, g.y, GATE_R + 2);
-    ctx.stroke();
+  for (let hole = 1; hole <= HOLE_COUNT; hole++) {
+    const x = holeCenterX(hole) - SLOT_W / 2;
+    const lit = bet.round.lit.includes(hole);
+    const landed = v.landedHole === hole;
     if (lit) {
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 11px system-ui, sans-serif";
-      ctx.fillText(bet.multiplier === null ? `+${bet.round.rewards[gate] ?? ""}` : `×${bet.multiplier}`, g.x, g.y - GATE_R - 9);
+      ctx.shadowColor = LED;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = LED;
+      ctx.fillRect(x + 2, SLOT_TOP + 2, SLOT_W - 4, height - SLOT_TOP - 4);
+      ctx.shadowBlur = 0;
+    } else if (landed) {
+      ctx.fillStyle = "rgba(255,255,255,0.2)";
+      ctx.fillRect(x + 2, SLOT_TOP + 2, SLOT_W - 4, height - SLOT_TOP - 4);
     }
-  });
+    if (landed && lit) {
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 2, SLOT_TOP + 2, SLOT_W - 4, height - SLOT_TOP - 4);
+    }
+    ctx.fillStyle = lit ? "#ffffff" : "rgba(200,215,255,0.5)";
+    ctx.font = `${lit ? "bold 11px" : "10px"} system-ui, sans-serif`;
+    const label = !lit ? String(hole) : bet.multiplier === null ? `+${bet.round.rewards[hole] ?? ""}` : `×${bet.multiplier}`;
+    ctx.fillText(label, holeCenterX(hole), height - 12);
+  }
+  ctx.strokeStyle = "rgba(90,209,255,0.7)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (const d of DIVIDERS) {
+    ctx.moveTo(d.a.x, d.a.y);
+    ctx.lineTo(d.b.x, d.b.y);
+  }
+  ctx.stroke();
 
   // Pins are little asteroids.
   ctx.fillStyle = "#c9d4f2";
@@ -168,20 +174,6 @@ function draw(ctx: CanvasRenderingContext2D, v: View) {
     ctx.stroke();
   });
 
-  // Flippers.
-  ctx.strokeStyle = DUCK;
-  ctx.shadowColor = DUCK;
-  ctx.shadowBlur = 8;
-  ctx.lineWidth = FLIPPER_R * 2;
-  for (const f of Object.values(sim.flippers)) {
-    const tip = flipperTip(f);
-    ctx.beginPath();
-    ctx.moveTo(f.pivot.x, f.pivot.y);
-    ctx.lineTo(tip.x, tip.y);
-    ctx.stroke();
-  }
-  ctx.shadowBlur = 0;
-
   // Launch spring, squeezed while charging.
   const springTop = PLUNGER_REST.y + TABLE.ballR + 1 + v.charge * 12;
   ctx.fillStyle = "#8892b0";
@@ -191,18 +183,9 @@ function draw(ctx: CanvasRenderingContext2D, v: View) {
     ctx.fillRect(LANE_X - 9, PLUNGER_REST.y - 120 * v.charge, 5, 120 * v.charge);
   }
 
-  // Fuel: how long the flippers keep working.
-  if (sim.phase === "play") {
-    const left = Math.max(0, 1 - sim.time / FUEL_SECONDS);
-    ctx.fillStyle = "rgba(255,255,255,0.15)";
-    ctx.fillRect(116, 546, 60, 4);
-    ctx.fillStyle = left > 0.25 ? NEON : LED;
-    ctx.fillRect(116, 546, 60 * left, 4);
-  }
-
   // The шаариг: a steel ball.
-  if (sim.phase !== "done" || sim.ending?.kind === "gate") {
-    const b = v.landedGate ? GATES[v.landedGate - 1] : sim.ball;
+  {
+    const b = v.landedHole ? { x: holeCenterX(v.landedHole), y: SLOT_TOP + 22 } : sim.ball;
     const ball = ctx.createRadialGradient(b.x - 2, b.y - 2, 0.5, b.x, b.y, TABLE.ballR);
     ball.addColorStop(0, "#ffffff");
     ball.addColorStop(1, "#7b8299");
@@ -224,7 +207,6 @@ export function MarbleGame() {
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sim = useRef<Sim>(newSim(seed()));
-  const input = useRef<Input>({ left: false, right: false });
   const chargeStart = useRef<number | null>(null);
   const bet = useRef<Bet>({ round, multiplier: null, stake: 0 });
 
@@ -260,20 +242,18 @@ export function MarbleGame() {
     setResult(null);
   }
 
-  function end(ending: Ending) {
+  function end(hole: number) {
     const b = bet.current;
-    const gate = ending.kind === "gate" ? ending.gate : null;
-    const outcome = settle(b.round, b.multiplier, b.stake, gate);
+    const outcome = settle(b.round, b.multiplier, b.stake, hole);
     updateWallet(applyOutcome(wallet, outcome));
-    const where = gate === null ? "Шаариг унасан." : outcome.hit ? "" : `${gate}-р хаалга асаагүй байсан.`;
     const text =
       b.multiplier === null
         ? outcome.hit
-          ? `Оносон! +${outcome.delta} гантиг`
-          : `${where} Шаариг үнэгүй, дахин цохиорой.`
+          ? `${hole}-р нүх. Оносон! +${outcome.delta} гантиг`
+          : `${hole}-р нүх. Оносонгүй. Шаариг үнэгүй, дахин цохиорой.`
         : outcome.hit
-          ? `Оносон! ×${b.multiplier} → +${fmtInt(outcome.delta)} гантиг`
-          : `${where} Алдсан −${fmtInt(b.stake)} гантиг`;
+          ? `${hole}-р нүх. Оносон! ×${b.multiplier} → +${fmtInt(outcome.delta)} гантиг`
+          : `${hole}-р нүх. Алдсан −${fmtInt(b.stake)} гантиг`;
     setResult({ hit: outcome.hit, text });
   }
 
@@ -302,7 +282,7 @@ export function MarbleGame() {
     let last = performance.now();
     let acc = 0;
     let doneFor = 0;
-    let landedGate: number | null = null;
+    let landedHole: number | null = null;
     const frame = (now: number) => {
       const s = sim.current;
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -311,12 +291,12 @@ export function MarbleGame() {
         acc += dt;
         while (acc >= STEP) {
           acc -= STEP;
-          const ending = step(s, input.current);
-          if (ending) {
+          const hole = step(s);
+          if (hole !== null) {
             acc = 0;
             doneFor = 0;
-            landedGate = ending.kind === "gate" ? ending.gate : null;
-            live.current.end(ending);
+            landedHole = hole;
+            live.current.end(hole);
             break;
           }
           // step() can put the ball back on the plunger; TypeScript cannot see that change.
@@ -330,38 +310,31 @@ export function MarbleGame() {
       } else if (s.phase === "done") {
         doneFor += dt;
         if (doneFor >= REST) {
-          landedGate = null;
+          landedHole = null;
           live.current.next();
         }
       }
       const charge = chargeStart.current === null ? 0 : Math.min(1, (now - chargeStart.current) / 1000 / CHARGE_SECONDS);
-      draw(ctx, { sim: sim.current, bet: bet.current, charge, landedGate });
+      draw(ctx, { sim: sim.current, bet: bet.current, charge, landedHole });
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // Keyboard: space or ↓ for the plunger, ← → (or Z and M) for the flippers.
+  // Keyboard: hold space or ↓ to shoot.
   useEffect(() => {
-    const side = (k: string) => (k === "ArrowLeft" || k === "z" || k === "Z" ? "left" : k === "ArrowRight" || k === "m" || k === "M" ? "right" : null);
-    const plunger = (k: string) => k === " " || k === "ArrowDown";
-    const target = (e: KeyboardEvent) => e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
+    const plunger = (e: KeyboardEvent) =>
+      (e.key === " " || e.key === "ArrowDown") && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement);
     const down = (e: KeyboardEvent) => {
-      if (target(e)) return;
-      const s = side(e.key);
-      if (s) input.current[s] = true;
-      else if (plunger(e.key) && !e.repeat) live.current.startCharge();
-      else return;
+      if (!plunger(e)) return;
       e.preventDefault();
+      if (!e.repeat) live.current.startCharge();
     };
     const up = (e: KeyboardEvent) => {
-      if (target(e)) return;
-      const s = side(e.key);
-      if (s) input.current[s] = false;
-      else if (plunger(e.key)) live.current.releaseCharge();
-      else return;
+      if (!plunger(e)) return;
       e.preventDefault();
+      live.current.releaseCharge();
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -371,32 +344,11 @@ export function MarbleGame() {
     };
   }, []);
 
-  // Touch: before launch the table is the plunger; in play each half is a flipper.
-  const touches = useRef(new Map<number, "left" | "right" | "plunger">());
+  // Touch: holding anywhere on the table works the spring too.
   function pointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     e.currentTarget.setPointerCapture(e.pointerId);
-    if (sim.current.phase === "ready") {
-      touches.current.set(e.pointerId, "plunger");
-      startCharge();
-      return;
-    }
-    const rect = e.currentTarget.getBoundingClientRect();
-    const side = e.clientX - rect.left < rect.width / 2 ? "left" : "right";
-    touches.current.set(e.pointerId, side);
-    input.current[side] = true;
+    startCharge();
   }
-  function pointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
-    const what = touches.current.get(e.pointerId);
-    touches.current.delete(e.pointerId);
-    if (what === "plunger") releaseCharge();
-    else if (what && ![...touches.current.values()].includes(what)) input.current[what] = false;
-  }
-  const hold = (side: "left" | "right") => ({
-    onPointerDown: () => (input.current[side] = true),
-    onPointerUp: () => (input.current[side] = false),
-    onPointerCancel: () => (input.current[side] = false),
-    onPointerLeave: () => (input.current[side] = false),
-  });
 
   return (
     <>
@@ -411,14 +363,14 @@ export function MarbleGame() {
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label={`Сансрын пинболл самбар. Ассан хаалга: ${round.lit.join(", ")}`}
+        aria-label={`Сансрын хадаастай самбар. Ассан нүх: ${round.lit.join(", ")}`}
         onPointerDown={pointerDown}
-        onPointerUp={pointerUp}
-        onPointerCancel={pointerUp}
+        onPointerUp={releaseCharge}
+        onPointerCancel={releaseCharge}
         onContextMenu={(e) => e.preventDefault()}
         className="mx-auto touch-none select-none rounded-2xl shadow-sm"
         // Short enough that the table and the controls fit on one phone screen.
-        style={{ aspectRatio: `${TABLE.width} / ${TABLE.height}`, width: `min(100%, calc(52dvh * ${TABLE.width} / ${TABLE.height}))` }}
+        style={{ aspectRatio: `${TABLE.width} / ${TABLE.height}`, width: `min(100%, calc(58dvh * ${TABLE.width} / ${TABLE.height}))` }}
       />
 
       <div role="status" className="min-h-10">
@@ -435,31 +387,20 @@ export function MarbleGame() {
 
       <Card>
         <div className="flex flex-col gap-3">
-          {ready ? (
-            <Button
-              variant="primary"
-              disabled={error !== null}
-              onPointerDown={startCharge}
-              onPointerUp={releaseCharge}
-              onPointerCancel={releaseCharge}
-              onPointerLeave={releaseCharge}
-              onContextMenu={(e) => e.preventDefault()}
-              className="min-h-14 touch-none select-none text-lg"
-            >
-              Цохих (дарж байгаад тавь)
-            </Button>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="primary" {...hold("left")} className="min-h-14 touch-none select-none text-lg">
-                ◀ Зүүн
-              </Button>
-              <Button variant="primary" {...hold("right")} className="min-h-14 touch-none select-none text-lg">
-                Баруун ▶
-              </Button>
-            </div>
-          )}
+          <Button
+            variant="primary"
+            disabled={!ready || error !== null}
+            onPointerDown={startCharge}
+            onPointerUp={releaseCharge}
+            onPointerCancel={releaseCharge}
+            onPointerLeave={releaseCharge}
+            onContextMenu={(e) => e.preventDefault()}
+            className="min-h-14 touch-none select-none text-lg"
+          >
+            {ready ? "Цохих (дарж байгаад тав)" : "Шаариг явж байна…"}
+          </Button>
           <p className="text-xs text-foreground/60">
-            Удаан дарах тусам шаариг хүчтэй гарна. Дараа нь самбарын зүүн, баруун талд дарж сэнсээ хөдөлгөнө. Гар: зай/↓ цохих, ← → сэнс.
+            Удаан дарах тусам шаариг хүчтэй гарч, самбарын зүүн тал руу ордог. Сул цохивол баруун тал руу унана. Гар: зай эсвэл ↓.
           </p>
           <Segmented
             label="Цохилтын төрөл"
@@ -486,7 +427,7 @@ export function MarbleGame() {
                 }}
                 options={GAME_MULTIPLIERS.map((m) => ({ value: m, label: `×${m}` }))}
               />
-              <Field label="Нэмэх гантиг" hint={`${round.lit.length} хаалга ассан. Онвол ×${multiplier}, алдвал эсвэл шаариг унавал нэмсэн гантиг хасагдана.`}>
+              <Field label="Нэмэх гантиг" hint={`${round.lit.length} нүх ассан. Онвол ×${multiplier}, алдвал нэмсэн гантиг хасагдана.`}>
                 {(id) => <NumberInput id={id} value={stakeText} onChange={(v) => setStakeText(v.replace("-", ""))} disabled={!ready} />}
               </Field>
               {error ? (
@@ -499,7 +440,7 @@ export function MarbleGame() {
             </>
           ) : (
             <p className="text-sm text-foreground/70">
-              Ассан хаалганд оруулбал дээр нь бичсэн 2–5 гантиг авна. Алдсан ч юу ч хасагдахгүй.
+              Ассан нүхэнд оруулбал дээр нь бичсэн 2–5 гантиг авна. Алдсан ч юу ч хасагдахгүй.
             </p>
           )}
         </div>
