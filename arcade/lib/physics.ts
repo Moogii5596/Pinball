@@ -40,6 +40,23 @@ export interface Rail {
   bx: number;
   by: number;
   r: number;
+  /** A rail that can swing out of the way (a gate). Absent means always solid. */
+  open?: boolean;
+}
+
+/** A turning cross of brass arms (a pachinko windmill). Arms are capsules from the hub. */
+export interface Spinner {
+  x: number;
+  y: number;
+  /** Arm length from the hub. */
+  len: number;
+  arms: number;
+  /** Arm thickness (capsule radius). */
+  r: number;
+  angle: number;
+  /** Radians per second; positive turns clockwise on screen. */
+  omega: number;
+  hitAt: number;
 }
 
 export interface WorldConfig {
@@ -62,6 +79,7 @@ export type PhysicsEvent =
   | { type: "peg"; peg: number; ball: number; speed: number }
   | { type: "rail"; ball: number; speed: number }
   | { type: "wall"; ball: number; speed: number }
+  | { type: "spinner"; ball: number; speed: number }
   | { type: "balls"; a: number; b: number; speed: number };
 
 export interface World {
@@ -70,16 +88,19 @@ export interface World {
   balls: Ball[];
   pegs: Peg[];
   rails: Rail[];
+  spinners: Spinner[];
   rng: () => number;
   nextId: number;
+  /** Alternates the roll-off side for a ball landing exactly on a peg top. */
+  tie: number;
 }
 
 /** Speeds below this make no sound or flash (rolling contact). */
 export const QUIET_SPEED = 40;
 const TRAIL = 7;
 
-export function createWorld(config: WorldConfig, pegs: Peg[], rails: Rail[], rng: () => number): World {
-  return { config, time: 0, balls: [], pegs, rails, rng, nextId: 1 };
+export function createWorld(config: WorldConfig, pegs: Peg[], rails: Rail[], rng: () => number, spinners: Spinner[] = []): World {
+  return { config, time: 0, balls: [], pegs, rails, spinners, rng, nextId: 1, tie: 0 };
 }
 
 export function addBall(world: World, x: number, y: number, r: number, vx = 0, vy = 0): Ball {
@@ -126,15 +147,18 @@ function hitCircle(world: World, ball: Ball, cx: number, cy: number, cr: number,
   const nx = dx / d;
   const ny = dy / d;
   const speed = resolve(world, ball, nx, ny, min - d, bounce);
-  // A ball landing dead-centre on top of a peg would balance there. Real ones never do:
-  // give it a small sideways push the way a slightly uneven peg would.
+  // A ball landing almost dead-centre on top of a peg would balance there. Real ones never do:
+  // they roll off the side they were already leaning to. No dice involved, so the same drop
+  // always takes the same path.
   if (ny < -0.94 && Math.abs(ball.vx) < 18) {
-    ball.vx += (world.rng() < 0.5 ? -1 : 1) * (22 + world.rng() * 18);
+    const side = dx > 1e-9 ? 1 : dx < -1e-9 ? -1 : (world.tie++ % 2 === 0 ? 1 : -1);
+    ball.vx += side * 30;
   }
   return speed;
 }
 
 function hitRail(world: World, ball: Ball, rail: Rail): number {
+  if (rail.open) return -1;
   const ex = rail.bx - rail.ax;
   const ey = rail.by - rail.ay;
   const len2 = ex * ex + ey * ey;
@@ -143,11 +167,57 @@ function hitRail(world: World, ball: Ball, rail: Rail): number {
   return hitCircle(world, ball, rail.ax + ex * t, rail.ay + ey * t, rail.r, world.config.railBounce);
 }
 
+/**
+ * Ball against a turning arm. The arm's surface is moving, so the bounce is worked out on the
+ * velocity relative to it: a fast arm flings the ball, a slow one barely nudges it.
+ */
+function hitSpinner(world: World, ball: Ball, sp: Spinner): number {
+  let best = -1;
+  for (let k = 0; k < sp.arms; k++) {
+    const a = sp.angle + (k * Math.PI * 2) / sp.arms;
+    const ex = Math.cos(a) * sp.len;
+    const ey = Math.sin(a) * sp.len;
+    const len2 = sp.len * sp.len;
+    let t = ((ball.x - sp.x) * ex + (ball.y - sp.y) * ey) / len2;
+    t = Math.max(0, Math.min(1, t));
+    const cx = sp.x + ex * t;
+    const cy = sp.y + ey * t;
+    const dx = ball.x - cx;
+    const dy = ball.y - cy;
+    const min = ball.r + sp.r;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= min * min) continue;
+    const d = Math.sqrt(d2) || 1e-6;
+    const nx = dx / d;
+    const ny = dy / d;
+    // Surface velocity at the contact point: ω × r.
+    const sx = -sp.omega * (cy - sp.y);
+    const sy = sp.omega * (cx - sp.x);
+    ball.x += nx * (min - d);
+    ball.y += ny * (min - d);
+    const rvx = ball.vx - sx;
+    const rvy = ball.vy - sy;
+    const vn = rvx * nx + rvy * ny;
+    if (vn >= 0) continue;
+    const g = world.config.grip;
+    const tx = rvx - vn * nx;
+    const ty = rvy - vn * ny;
+    const bounce = world.config.railBounce + 0.15;
+    ball.vx = sx + tx * g - vn * bounce * nx;
+    ball.vy = sy + ty * g - vn * bounce * ny;
+    ball.lastContact = world.time;
+    best = Math.max(best, -vn);
+  }
+  return best;
+}
+
 /** Advances the world by one fixed step. Collision events are appended to `events`. */
 export function step(world: World, dt: number, events: PhysicsEvent[]): void {
   const c = world.config;
   world.time += dt;
   const air = Math.pow(c.air, dt);
+
+  for (const sp of world.spinners) sp.angle += sp.omega * dt;
 
   for (const b of world.balls) {
     b.vy += c.gravity * dt;
@@ -176,6 +246,14 @@ export function step(world: World, dt: number, events: PhysicsEvent[]): void {
     for (const rail of world.rails) {
       const s = hitRail(world, b, rail);
       if (s > QUIET_SPEED) events.push({ type: "rail", ball: b.id, speed: s });
+    }
+    for (const sp of world.spinners) {
+      if (Math.abs(sp.y - b.y) > sp.len + b.r + sp.r || Math.abs(sp.x - b.x) > sp.len + b.r + sp.r) continue;
+      const s = hitSpinner(world, b, sp);
+      if (s > QUIET_SPEED * 0.5) {
+        sp.hitAt = world.time;
+        events.push({ type: "spinner", ball: b.id, speed: s });
+      }
     }
     if (b.x - b.r < c.left) {
       const s = resolve(world, b, 1, 0, c.left - (b.x - b.r), c.wallBounce);

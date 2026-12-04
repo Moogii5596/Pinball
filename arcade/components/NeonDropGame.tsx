@@ -125,6 +125,9 @@ export default function NeonDropGame() {
           }
           break;
         }
+        case "tulip":
+          sound.gate(e.open);
+          break;
         case "end":
           sound.roundEnd();
           break;
@@ -339,7 +342,7 @@ export default function NeonDropGame() {
           Унагаах
         </button>
       </div>
-      <p className="hint">Дээд хэсэгт чирж онилоод, тавихад бөмбөг унана. Алтан хадаас бөмбөгийн үнэ цэнийг хоёр дахин өсгөнө.</p>
+      <p className="hint">Дээд хэсэгт чирж онилоод, тавихад бөмбөг унана. Ижил цэгээс унагаавал ижил замаар явна (сумаар тэмдэглэгдэнэ). ×20 зөвхөн улаан хаалга нээлттэй үед ордог.</p>
     </div>
   );
 }

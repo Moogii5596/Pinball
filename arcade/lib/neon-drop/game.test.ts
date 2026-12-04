@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BALL_R, buildPegs, LEFT, pocketAt, pocketPoints, POCKETS, RIGHT } from "./board";
+import { BALL_R, buildPegs, LEFT, pocketAt, pocketPoints, POCKETS, RIGHT, TULIP_OPEN, TULIP_PERIOD, tulipOpen, tulipSwing } from "./board";
 import { GOLD_COUNT, NeonDrop, ROUND_BALLS, type GameEvent } from "./game";
 
 /** Plays until the table is quiet or the time runs out. */
@@ -37,6 +37,42 @@ describe("board", () => {
     expect(pocketPoints(4, 8)).toBe(1600);
     expect(pocketPoints(2, 2)).toBe(10);
     expect(pocketPoints(0, 64)).toBe(240); // gold multiplier is capped at ×8
+  });
+});
+
+describe("aiming", () => {
+  /** Drops one ball at x and plays until it lands; returns its pocket. */
+  const landing = (game: NeonDrop, x: number) => {
+    game.drop(x);
+    const events = play(game, 8);
+    return events.flatMap((e) => (e.type === "land" ? [e.pocket] : []))[0];
+  };
+
+  it("the same spot gives the same pocket, every time and in every game", () => {
+    // Spots whose path stays clear of the tulip gate (the gate is the one moving part).
+    const spots = [30, 60, 75, 100, 250, 290, 330].filter((x) => ![3, 4, 5].includes(landing(new NeonDrop("arcade", 1), x)));
+    expect(spots.length).toBeGreaterThanOrEqual(4);
+    for (const x of spots) {
+      const first = landing(new NeonDrop("arcade", 1), x);
+      const game = new NeonDrop("arcade", 99);
+      for (let i = 0; i < 5; i++) expect(landing(game, x)).toBe(first);
+      expect(landing(new NeonDrop("calm", 5), x)).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("drops snap to whole pixels, so a hair's difference does not count", () => {
+    const a = new NeonDrop("arcade", 1);
+    const b = new NeonDrop("arcade", 1);
+    expect(landing(a, 100.2)).toBe(landing(b, 99.8));
+    expect(a.lastDropX).toBe(100);
+  });
+
+  it("the tulip gate opens for a short window each cycle", () => {
+    expect(tulipOpen(0.1)).toBe(true);
+    expect(tulipOpen(TULIP_OPEN + 0.01)).toBe(false);
+    expect(tulipOpen(TULIP_PERIOD + 0.1)).toBe(true);
+    expect(tulipSwing(TULIP_OPEN / 2)).toBe(1);
+    expect(tulipSwing(TULIP_PERIOD - 0.01)).toBe(0);
   });
 });
 

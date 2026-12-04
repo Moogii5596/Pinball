@@ -1,4 +1,4 @@
-import { BALL_R, DROP_Y, FLOOR_Y, HEIGHT, LEFT, POCKET_TOP, POCKETS, RIGHT, WIDTH } from "./board";
+import { BALL_R, DROP_Y, FLOOR_Y, HEIGHT, LEFT, POCKET_TOP, POCKETS, RIGHT, TULIP_PEAK, tulipSwing, WIDTH } from "./board";
 import type { NeonDrop } from "./game";
 
 /** Palette: lacquered Mongolian red, turquoise and brass on a dark teal face. */
@@ -231,13 +231,41 @@ export function drawFrame(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement, 
     ctx.fillRect(p.from + 1.5, POCKET_TOP, p.to - p.from - 3, FLOOR_Y - POCKET_TOP);
   });
 
-  // Marquee bulbs over the jackpot pocket, chasing.
+  // The tulip gate over ×20: two lacquered flaps. Shut they make a roof; open they swing up.
   const jp = POCKETS.find((p) => p.jackpot)!;
+  const swing = tulipSwing(w.time);
+  const mid = (jp.from + jp.to) / 2;
+  const half = mid - jp.from;
+  const flapLen = Math.hypot(half, POCKET_TOP - TULIP_PEAK);
+  const shut = Math.atan2(TULIP_PEAK - POCKET_TOP, half);
+  const up = -Math.PI / 2 + 0.25;
+  const ang = shut + (up - shut) * swing;
+  if (swing > 0) {
+    ctx.fillStyle = hexA(C.lacquer, 0.22 * swing);
+    ctx.fillRect(jp.from + 1.5, POCKET_TOP, jp.to - jp.from - 3, FLOOR_Y - POCKET_TOP);
+  }
+  ctx.lineCap = "round";
+  for (const side of [-1, 1]) {
+    const px = side < 0 ? jp.from : jp.to;
+    const ex = px + side * -1 * Math.cos(ang) * flapLen;
+    const ey = POCKET_TOP + Math.sin(ang) * flapLen;
+    if (swing > 0.5) glow(ctx, C.lacquer, 10);
+    ctx.strokeStyle = C.lacquer;
+    ctx.lineWidth = 4;
+    line(ctx, px, POCKET_TOP, ex, ey);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = hexA(C.gold, 0.7);
+    ctx.lineWidth = 1;
+    line(ctx, px, POCKET_TOP, ex, ey);
+  }
+  ctx.lineCap = "butt";
+
+  // Marquee bulbs over the jackpot: they chase while the gate is shut and all light up when open.
   for (let i = 0; i < 4; i++) {
-    const on = Math.floor(now * 7) % 4 === i;
+    const on = swing > 0.5 || Math.floor(now * 7) % 4 === i;
     const x = jp.from + 4 + i * ((jp.to - jp.from - 8) / 3);
     ctx.beginPath();
-    ctx.arc(x, POCKET_TOP + 12, 1.6, 0, Math.PI * 2);
+    ctx.arc(x, POCKET_TOP + 14, 1.6, 0, Math.PI * 2);
     ctx.fillStyle = on ? C.gold : hexA(C.gold, 0.2);
     if (on) glow(ctx, C.gold, 6);
     ctx.fill();
@@ -278,7 +306,19 @@ export function drawFrame(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement, 
     ctx.shadowBlur = 0;
   });
 
-  // Shuttle and a faint guide line where the next ball will fall.
+  // A small notch on the rail where the last ball was let go, to find the same spot again.
+  if (game.lastDropX !== null) {
+    ctx.fillStyle = hexA(C.turq, 0.7);
+    ctx.beginPath();
+    ctx.moveTo(game.lastDropX, DROP_Y + 9);
+    ctx.lineTo(game.lastDropX - 3.5, DROP_Y + 14);
+    ctx.lineTo(game.lastDropX + 3.5, DROP_Y + 14);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Shuttle and a faint guide line where the next ball will fall (snapped like the drop).
+  aim = { ...aim, x: Math.round(Math.max(LEFT + BALL_R + 2, Math.min(RIGHT - BALL_R - 2, aim.x))) };
   if (aim.visible && game.canDrop()) {
     ctx.setLineDash([2, 5]);
     ctx.strokeStyle = hexA(C.cream, 0.18);

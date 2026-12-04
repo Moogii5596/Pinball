@@ -61,6 +61,30 @@ export function pocketAt(x: number): number {
   return POCKETS.length - 1;
 }
 
+/**
+ * The ×20 mouth has a tulip gate, the classic pachinko kind: two lacquered flaps that open
+ * for a moment and close again. Closed, they form a little roof that rolls balls off to the ×2
+ * pockets either side. You can see it working, so a missed jackpot never feels rigged, and no
+ * aim point can win it every time.
+ */
+export const TULIP_PERIOD = 2.4;
+export const TULIP_OPEN = 0.6;
+export const TULIP_PEAK = 488;
+
+export function tulipOpen(time: number): boolean {
+  return time % TULIP_PERIOD < TULIP_OPEN;
+}
+
+/** 0 = shut, 1 = wide open, with a quick swing in between (for drawing). */
+export function tulipSwing(time: number): number {
+  const t = time % TULIP_PERIOD;
+  const swing = 0.12;
+  if (t < swing) return t / swing;
+  if (t < TULIP_OPEN - swing) return 1;
+  if (t < TULIP_OPEN) return (TULIP_OPEN - t) / swing;
+  return 0;
+}
+
 export function buildPegs(): Peg[] {
   const pegs: Peg[] = [];
   for (let row = 0; row < ROWS; row++) {
@@ -73,9 +97,6 @@ export function buildPegs(): Peg[] {
       pegs.push({ x, y, r: PEG_R, hitAt: -1, hitSpeed: 0 });
     }
   }
-  // A lone guard peg over the jackpot mouth: a ball dropped straight down the middle lane
-  // has to glance off it to get in, which keeps ×20 rare without making it unreachable.
-  pegs.push({ x: (LEFT + RIGHT) / 2, y: 474, r: PEG_R, hitAt: -1, hitSpeed: 0 });
   // Brass caps on the pocket dividers, so a ball can sit on the fence for a breath before choosing.
   for (const p of POCKETS.slice(0, -1)) pegs.push({ x: p.to, y: POCKET_TOP, r: 3, hitAt: -1, hitSpeed: 0 });
   return pegs;
@@ -84,6 +105,11 @@ export function buildPegs(): Peg[] {
 export function buildRails(): Rail[] {
   const rails: Rail[] = POCKETS.slice(0, -1).map((p) => ({ ax: p.to, ay: POCKET_TOP, bx: p.to, by: FLOOR_Y, r: 1.6 }));
   rails.push({ ax: LEFT, ay: FLOOR_Y + 1, bx: RIGHT, by: FLOOR_Y + 1, r: 1 });
+  // The tulip's two flaps (closed at the start); the game opens and shuts them.
+  const jp = POCKETS.find((p) => p.jackpot)!;
+  const mid = (jp.from + jp.to) / 2;
+  rails.push({ ax: jp.from, ay: POCKET_TOP, bx: mid, by: TULIP_PEAK, r: 1.8, open: false });
+  rails.push({ ax: jp.to, ay: POCKET_TOP, bx: mid, by: TULIP_PEAK, r: 1.8, open: false });
   // Short angled guides at the top corners keep balls off the walls' dead lanes.
   rails.push({ ax: LEFT, ay: 104, bx: LEFT + 16, by: 116, r: 1.5 });
   rails.push({ ax: RIGHT, ay: 104, bx: RIGHT - 16, by: 116, r: 1.5 });

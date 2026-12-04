@@ -142,6 +142,15 @@ export class Sound {
     }
   }
 
+  /** The tulip gate: a soft latch click, a little brighter when it opens. */
+  gate(open: boolean): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    this.click(now, open ? 0.07 : 0.05, open ? 2600 : 1400);
+    if (open) this.voice("sine", noteHz(7, 523), now, 0.035, 0.25);
+  }
+
   jackpot(): void {
     const ctx = this.ready();
     if (!ctx) return;

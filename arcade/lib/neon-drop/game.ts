@@ -1,4 +1,4 @@
-import { addBall, createWorld, step, type Ball, type PhysicsEvent, type World } from "../physics";
+import { addBall, createWorld, step, type Ball, type PhysicsEvent, type Rail, type World } from "../physics";
 import { createRng } from "../rng";
 import {
   BALL_R,
@@ -13,6 +13,7 @@ import {
   POCKETS,
   RIGHT,
   SCORE_LINE,
+  tulipOpen,
   worldConfig,
   type Mode,
 } from "./board";
@@ -33,6 +34,7 @@ export type GameEvent =
   | { type: "knock"; speed: number }
   | { type: "gold"; peg: number; x: number; y: number; mult: number }
   | { type: "land"; pocket: number; x: number; y: number; points: number; mult: number; jackpot: boolean }
+  | { type: "tulip"; open: boolean }
   | { type: "end"; score: number };
 
 export interface Totals {
@@ -49,16 +51,20 @@ export class NeonDrop {
   readonly world: World;
   readonly gold = new Set<number>();
   totals: Totals;
+  /** Where the last ball was let go, so the player can find the same spot again. */
+  lastDropX: number | null = null;
   finished = false;
   private acc = 0;
   private relight: number[] = [];
   private rng: () => number;
   private fieldPegs: number[];
+  private tulip: Rail[];
 
   constructor(mode: Mode, seed: number) {
     this.mode = mode;
     this.rng = createRng(seed ^ 0x9e3779b9);
     this.world = createWorld(worldConfig(mode), buildPegs(), buildRails(), createRng(seed));
+    this.tulip = this.world.rails.filter((r) => r.open !== undefined);
     this.fieldPegs = this.world.pegs.map((p, i) => (p.y < FIELD_LIMIT_Y ? i : -1)).filter((i) => i >= 0);
     this.totals = { score: 0, ballsLeft: mode === "calm" ? Infinity : ROUND_BALLS, landed: 0, jackpots: 0, best: null };
     for (let i = 0; i < GOLD_COUNT; i++) this.lightGold();
@@ -72,12 +78,16 @@ export class NeonDrop {
     return !this.finished && this.totals.ballsLeft > 0 && this.inFlight < MAX_IN_FLIGHT;
   }
 
-  /** Drops a ball at x along the top rail. A hand never lets go perfectly still: a little drift. */
+  /**
+   * Drops a ball at x along the top rail, snapped to a whole pixel, straight down. No hidden
+   * dice: the same spot gives the same path. What changes a result is visible on the table:
+   * the tulip gate over the ×20, gold pegs, and other balls in flight.
+   */
   drop(x: number): Ball | null {
     if (!this.canDrop()) return null;
-    const cx = Math.max(LEFT + BALL_R + 2, Math.min(RIGHT - BALL_R - 2, x));
-    const drift = (this.rng() - 0.5) * 16;
-    const ball = addBall(this.world, cx, DROP_Y, BALL_R, drift, 20 + this.rng() * 10);
+    const cx = Math.round(Math.max(LEFT + BALL_R + 2, Math.min(RIGHT - BALL_R - 2, x)));
+    const ball = addBall(this.world, cx, DROP_Y, BALL_R, 0, 25);
+    this.lastDropX = cx;
     this.totals.ballsLeft -= 1;
     this.pending.push({ type: "drop", x: cx });
     return ball;
@@ -94,6 +104,11 @@ export class NeonDrop {
     while (this.acc >= STEP) {
       this.acc -= STEP;
       raw.length = 0;
+      const open = tulipOpen(this.world.time);
+      if (this.tulip[0].open !== open) {
+        for (const r of this.tulip) r.open = open;
+        out.push({ type: "tulip", open });
+      }
       step(this.world, STEP, raw);
       this.handle(raw, out);
       this.score(out);

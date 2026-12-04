@@ -71,6 +71,32 @@ describe("physics world", () => {
     expect(b.vx).toBeGreaterThan(a.vx);
   });
 
+  it("a closed gate rail blocks, an open one lets the ball through", () => {
+    const gate = { ax: 80, ay: 100, bx: 120, by: 100, r: 1, open: false };
+    const shut = createWorld(config, [], [gate], createRng(1));
+    const a = addBall(shut, 100, 50, 5);
+    run(1, shut);
+    expect(a.y).toBeLessThan(100);
+    const openWorld = createWorld(config, [], [{ ...gate, open: true }], createRng(1));
+    const b = addBall(openWorld, 100, 50, 5);
+    run(1, openWorld);
+    expect(b.y).toBeGreaterThan(100);
+  });
+
+  it("a turning arm flings the ball the way it turns", () => {
+    // The ball meets the arm when it lies flat; the right half of the arm is swinging upward.
+    const bounceUp = (omega: number) => {
+      const arrival = (100 - 6 - 60) / 200;
+      const sp = { x: 100, y: 100, len: 20, arms: 2, r: 2, angle: -omega * arrival, omega, hitAt: -1 };
+      const w = createWorld({ ...config, gravity: 0 }, [], [], createRng(1), [sp]);
+      const b = addBall(w, 112, 60, 4, 0, 200);
+      const events = run(0.3, w);
+      expect(events.some((e) => e.type === "spinner")).toBe(true);
+      return -b.vy;
+    };
+    expect(bounceUp(-4)).toBeGreaterThan(bounceUp(0));
+  });
+
   it("is deterministic for a seed", () => {
     const sim = (seed: number) => {
       const pegs = Array.from({ length: 30 }, (_, i) => ({ x: 20 + (i % 6) * 32 + (Math.floor(i / 6) % 2) * 16, y: 60 + Math.floor(i / 6) * 30, r: 3, hitAt: -1, hitSpeed: 0 }));
